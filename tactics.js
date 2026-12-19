@@ -61,11 +61,11 @@
       chances:[[firstPass], ...sevenPasses.map(pass=>[fakeUpline,pass])]},
     {name:['Around swing', '绕防转边'], start:handlers, steps:swing},
     {name:['Dump', '短传回接'], start:handlers, steps:dump},
-    {name:['Flow', '流动补位'], start:{...handlers,C:[250,175]},
-      steps:[['The first cutter waits in the middle as the reset handler cuts upline.', '跑位手留在场地正中央，副控盘手先向前插。', {S:[293,195]}]],
+    {name:['Flow', '流动补位'], start:{...handlers,C:[250,76]},
+      steps:[['The first cutter waits near the center of the goal line as the reset handler cuts upline.', '第一名跑位手在得分线中点附近等待，副控盘手先向前插。', {S:[293,195]}]],
       chances:[[firstPass], [
         fakeUpline,
-        ['Once the thrower pivots, fill the spot the reset handler vacated.', '等主控盘手换侧后，跑位手再跑到副控盘手原来的位置补位。', {C:handlers.S}],
+        ['After the thrower pivots, cut diagonally back to the reset handler’s starting spot.', '主控盘手换侧后，跑位手斜向回切，补到副控盘手原来的位置。', {C:handlers.S}],
         ['Cut diagonally upfield and catch the OI in stride.', '补位后向斜前方切入，在跑动中接住外弧盘（OI）。', {C:[105,209],disc:[82,202,90,310]}]
       ]]},
     {name:['V → Seven', 'V 字回切 → 横切'], start:vStart, steps:[vSetup],
