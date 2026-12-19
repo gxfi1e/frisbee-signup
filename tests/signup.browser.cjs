@@ -649,7 +649,10 @@ test('signup works in a real browser without Google login', async t => {
             if (i) {
               const [midX,midY]=right.routes[2];
               assert.ok(Math.abs(midX-(cutter[0]+sx)/2)<.01 && Math.abs(midY-(cutter[1]+hy)/2)<.01);
-              assert.ok(disc[0]<x && x<sx && y<hy);
+              assert.equal(right.step,'2'); // The fill and catch finish together on step 3.
+              assert.equal(right.routes.length,4); // Two handler runs, one cutter run, one throw.
+              assert.deepEqual([x,y],[sx,hy]);
+              assert.ok(disc[0]<x && disc[1]>y && Math.hypot(disc[0]-x,disc[1]-y)<24);
             }
           }
           if (play===5 && i) assert.ok(disc[0]<x && x<hx && y===fake[1][1]);
