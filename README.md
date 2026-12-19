@@ -2,6 +2,51 @@
 
 KAUST Frisbee signup, with local browser profiles and a Google Apps Script backend.
 
+## Weekly sessions and local review
+
+The site defaults to English and stores the selected language in this browser.
+The homepage shows Monday training at [Pitch 4](https://maps.app.goo.gl/pMdgNQmvps1X4VCE9) from Saturday through Tuesday and Friday pickup at KAUST Stadiums from Wednesday through Friday, in Jeddah time.
+The day's session stays visible after signup closes. The homepage checks the date every minute and when the tab becomes visible again.
+Selecting a tab or opening `?event=monday` or `?event=friday` keeps that session selected. Open `/` for automatic selection.
+
+| Session | Signup window in Jeddah | Players | Schedule |
+| --- | --- | --- | --- |
+| Monday | Sat 20:00 to Mon 15:00 | 12–18 | Training 19:30–20:40 and pickup 20:40–21:40 |
+| Friday | Wed 15:00 to Fri 15:00 | 14–24 | 5v5 from 19:00 to 22:00, subject to existing air-quality rules |
+
+Signup and cancellation stop at the cutoff. A full session still allows cancellations
+until then. Below the minimum the session is cancelled. Friday draws two teams
+at 14–23 players or four at 24. Each team fields five players and rotates substitutes.
+
+Run `node tests/preview.cjs` and open <http://127.0.0.1:4173/?event=monday> for a
+local review. Both windows are open in this preview only. It runs the proxy and
+script against in-memory sheets with sample players. No live submissions, chart
+library or air-quality feed. Stop with Ctrl+C. Browser settings and saved IDs
+persist on this origin, but the preview roster resets when the server restarts.
+
+## Google Apps Script
+
+Use `apps-script/Code.gs` as the full replacement for the supplied backend.
+Keep the original Friday registration sheet first. In Apps Script project settings,
+set the script property `SHEET_ID` to the existing spreadsheet ID. The web app can
+run without an active sheet. Keep both spreadsheet and script timezones at
+`Asia/Riyadh` for date columns and history. Keep the weekly `autoArchive` trigger
+after the Friday game, for example Saturday 01:00–02:00. Publish an updated
+version to the existing web app deployment before releasing the website. If the
+URL changes, update `config.js`. The Apps Script source and tests are excluded
+from Vercel via `.vercelignore`.
+
+Monday signups create a separate `Monday` tab. Filter by `WeekKey` (event date)
+and `Status = Active`. `Level` is the single overall rating. `Skills` contains
+one to three topic IDs. `basics` = stationary throws, `advanced` = IO and OI,
+`moving` = throwing and catching in motion, `stacks` = vertical/horizontal offense,
+`defense` = defensive fundamentals, `other` = custom drill in `Comment`,
+`any` = no preference (used alone). Only names appear on the public list.
+Monday scores and drill choices never contribute to Friday's rankings or teams.
+On Friday, the organizer can check pending rows in `RatingReview`, correct the
+four ratings on the main sheet before the draw and mark each reviewed row
+`Reviewed`. Corrections remain manual. The existing `Archive` tab is preserved.
+
 ## Deployment
 
 Deploy the whole repository to Vercel, including `api/signup.js`, `config.js`, and
@@ -27,10 +72,10 @@ Maps link remain; Google login and cloud profile sync have been removed.
 
 ## Verification
 
-Run the request/state and proxy tests with Node.js:
+Run the event, proxy and in-memory spreadsheet checks with Node.js.
 
 ```sh
-node --test tests/signup.test.cjs tests/signup-proxy.test.cjs
+node --test tests/events.test.cjs
 ```
 
 Browser checks require Playwright and Microsoft Edge (the default browser

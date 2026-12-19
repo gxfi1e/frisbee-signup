@@ -1,0 +1,115 @@
+#tactics {
+  box-sizing:border-box;
+  min-width:0;
+  padding:24px;
+  margin:0;
+  border:1px solid #dce6e1;
+  border-radius:18px;
+  color:#132e30;
+  background:#fff;
+  scroll-margin-top:16px;
+  container-type:inline-size;
+}
+#tactics *{box-sizing:border-box}
+#tactics h2{font-size:22px;font-weight:700;line-height:1.25;margin:0 0 18px;letter-spacing:-.025em}
+#tactics button,#tactics select {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  width:auto;
+  min-width:0;
+  min-height:40px;
+  padding:6px 12px;
+  margin:0;
+  border:1px solid transparent;
+  border-radius:10px;
+  background:transparent;
+  color:#365454;
+  font:inherit;
+  font-size:14px;
+  line-height:1.2;
+  font-weight:600;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+#tactics :focus-visible{outline:3px solid #b5650a;outline-offset:2px}
+#tactics button:disabled{opacity:.38;cursor:default}
+#tactics button:hover:not([aria-pressed=true],:disabled){background-color:#edf5f1}
+#tactics .playGroups{display:grid;grid-template-columns:repeat(3,1fr);padding:4px;background:#eff4f1;border-radius:13px}
+#tactics .playGroups button[aria-pressed=true]{background:#fff;color:#006958;box-shadow:0 1px 5px #112e2f18}
+#tactics .playList{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+#tactics .playList button{border-color:#dae6e1;border-radius:30px;min-height:36px;font-size:13px}
+#tactics .playList button[aria-pressed=true],#tactics #playToggle,#tactics #playToggle:hover{color:white;background:#006958;border-color:#006958}
+#tactics .playOption{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
+#tactics .playOption button{font-size:13px;min-height:32px;padding:4px 9px}
+#tactics .playOption button[aria-pressed=true]{background:#dff4eb;color:#005c4c}
+#tactics .playChances{display:flex;gap:14px;margin:0 0 12px;flex-wrap:wrap}
+#tactics .playChances [role=group]{display:grid;grid-auto-flow:column;gap:4px}
+#tactics .playChances span{grid-row:1;grid-column:1/-1;font-size:12px;font-weight:600;color:#45615f}
+#tactics .playChances button{grid-row:2}
+#tactics .playChances button,#tactics .playScores button{min-height:34px;padding:5px 8px;border-color:#dae6e1;font-size:13px}
+#tactics .playChances button[aria-pressed=true]{color:#005c4c;background:#dff4eb;border-color:#78bba4}
+#tactics .playCue p strong{display:block;font-size:13px;color:#006958}
+#tactics .playForce{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:10px}
+#tactics .playForce button{border-color:#dae6e1;padding:6px 4px;min-height:36px;font-size:13px}
+#tactics .playForce [data-force="1"]{grid-area:1/1}
+#tactics .playForce button[aria-pressed=true]{background:#dff4eb;color:#005c4c;border-color:#78bba4}
+#tactics .playField{display:block;width:100%;border-radius:15px;background:#135949}
+#tactics .playKey{display:flex;gap:8px 12px;flex-wrap:wrap;font-size:12px;color:#45615f;margin:12px 0}
+#tactics .playKey span{display:inline-flex;gap:6px;align-items:center}
+#tactics .playKey .routes{display:inline-flex;gap:12px}
+#tactics .playKey i{display:inline-block;width:14px;height:14px;background:#ed4849;border-radius:50%}
+#tactics .playKey .support{width:10px;height:10px}
+#tactics .playKey .receiver{background:none;border:2px solid #ed4849}
+#tactics .playKey .marker{width:17px;height:5px;border-radius:1px;background:#101415;transform:rotate(-34deg)}
+#tactics .playKey.mirrored .marker{transform:rotate(34deg)}
+#tactics .playKey .disc{width:10px;height:10px;background:#1372ff}
+#tactics .playKey .run,#tactics .playKey .pass{width:18px;height:0;background:none;border-radius:0;border-top:2px dashed #a97712}
+#tactics .playKey .pass{border-top:2px solid #1789c7}
+#tactics .playCue{display:grid;background:#f2f7f4;border-radius:12px;padding:14px}
+#tactics .playStep span{font-size:12px;color:#45615f}
+#tactics .playStep{display:flex;gap:4px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px;color:#006958;line-height:1.4}
+#tactics .playCue p{grid-area:2/1;font-size:15px;line-height:1.5;margin:4px 0 0}
+#tactics .playCue [aria-hidden=true]{visibility:hidden}
+#tactics .playProgress{display:flex;gap:4px;margin:8px 0 4px}
+#tactics .playProgress button{flex:1;min-height:28px;padding:0}
+#tactics .playProgress button::before{content:"";width:100%;height:5px;border-radius:4px;background:#d5e2dc}
+#tactics .playProgress button.done::before{background:#137d69}
+#tactics .playProgress button[aria-current=step]::before{background:#e49a3c}
+#tactics .playControls{display:flex;align-items:center;gap:8px}
+#tactics .playControls button,#tactics select{border-color:#dae6e1;padding:8px;min-height:44px;min-width:44px}
+#tactics .playControls button svg{width:19px;height:19px;fill:currentColor}
+#tactics #playToggle{flex:1}
+#tactics select{margin-left:auto;max-width:88px;font-size:16px;background:#fff}
+#tactics details{margin-top:20px;border-top:1px solid #dce6e1;padding-top:16px}
+#tactics summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:15px;font-weight:700;list-style:none;color:#006958}
+#tactics summary::-webkit-details-marker{display:none}
+#tactics summary::after{content:'+';font-size:20px;font-weight:500}
+#tactics details[open] summary::after{content:'−'}
+#tactics dl{font-size:14px;line-height:1.5;margin:0}
+#tactics dt{font-weight:700;margin-top:12px}
+#tactics dd{color:#45615f;margin:2px 0 0}
+@media(max-width:680px){
+  #tactics{padding:16px}
+  #tactics h2{font-size:20px}
+}
+@container (max-width:410px) {
+  #tactics .playGroups button{padding:6px 3px;font-size:13px}
+  #tactics .playOption button{padding:3px 5px}
+  #tactics .playChances{gap:8px}
+  #tactics .playChances button,#tactics .playScores button{font-size:12px;padding:4px 5px}
+  #tactics .playList button{flex:auto;font-size:12px;padding:5px 8px}
+  #tactics .playKey{gap:6px 12px}
+  #tactics .playKey .routes{margin-left:auto}
+  #tactics .playControls{gap:5px}
+  #tactics .playControls button,#tactics select{padding:6px 4px;min-width:38px}
+  #tactics .playCue{padding:12px}
+  #tactics .playCue p{font-size:14px}
+}
+@container (max-width:320px) {
+  #tactics .playList button{flex:1 0 44%}
+  #tactics .playKey{gap:7px 8px}
+  #tactics #playToggle span{display:none}
+  #tactics .playStep span{font-size:11px}
+}

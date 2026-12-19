@@ -1,0 +1,70 @@
+// Local review only. Both windows are open here. Writes stay in memory.
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const {setup} = require('./sheets-fixture.cjs');
+const types = {'.js':'text/javascript', '.css':'text/css', '.html':'text/html', '.svg':'image/svg+xml'};
+const files = ['index.html','config.js','friday-language.js','tactics.js','sessions.js','tactics.css','sessions.css','flight.svg'];
+const events = {
+  monday:setup('2026-10-11T10:00Z'),
+  friday:setup('2026-10-15T10:00Z')
+};
+const port = Number(process.argv[2] || 4173);
+const origin = 'http://127.0.0.1:'+port;
+
+async function serve(req,res){
+  res.setHeader('Cache-Control','no-store');
+  const url = new URL(req.url,origin);
+  if (req.headers.host !== '127.0.0.1:'+port || req.headers.origin && req.headers.origin !== origin)
+    return res.writeHead(403).end();
+  if (url.pathname === '/api/signup') {
+    const post = req.method === 'POST';
+    let input = '';
+    for await (const chunk of req) {
+      input += chunk;
+      if (input.length > 16000) return res.writeHead(413).end();
+    }
+    const body = post ? JSON.parse(input) : Object.fromEntries(url.searchParams);
+    const event = body.event || 'friday';
+    if (!Object.hasOwn(events,event)) return res.writeHead(400).end();
+    const data = post ? await events[event].post(body) : await events[event].get(event,body.action);
+    if (!post && body.action === 'status') {
+      data.opensIso = new Date(Date.now()-3600000).toISOString();
+      data.cutoffIso = new Date(Date.now()+86400000).toISOString();
+    }
+    res.setHeader('Content-Type','application/json; charset=utf-8');
+    return res.end(JSON.stringify(data));
+  }
+  const file = url.pathname.slice(1) || 'index.html';
+  if (!files.includes(file)) return res.writeHead(404).end();
+  res.setHeader('Content-Type',types[path.extname(file)]+'; charset=utf-8');
+  let text = fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+  if (file === 'index.html') {
+    text = text.replace(/<script defer src="https:.*?<\/script>/, '')
+      .replace('<body>','<body><div style="text-align:center;font-size:12px;color:#795518;padding:6px" data-zh="本地预览 · 两场均可试报，数据仅保存在内存中">Local preview · Both sessions open for testing · No live signups</div>')
+      .replace('async function loadAqi(){','async function loadAqi(){ document.getElementById("aqiBox").hidden=true; return;');
+  }
+  res.end(text);
+}
+
+async function main(){
+  for (const [event,app] of Object.entries(events)){
+    if (event==='friday') {
+      const archive=app.context.SpreadsheetApp.openById('mock-id').insertSheet('Archive');
+      archive.appendRow(['WeekKey','Gender','Score']);
+      for (const score of [2,3,4,3,4,2,3,2,3,5,4,3,2,4]) archive.appendRow(['2026-10-09',score%2?'Male':'Female',score]);
+    }
+    const status=await app.get(event);
+    if (status.event!==event || !status.open) throw Error('Expected an open '+event+' fixture');
+    const names = ['Alex','Sam','Jules','Charlie','Lee','Kai','Ari','Robin','Jo','Pat'];
+    for (const [i,name] of names.entries()) {
+      const fields = event==='monday' ? {level:'3',skills:['moving']} :
+        {gender:i%2?'Female':'Male',throwing:'3',catch:'3',fitness:'3',experience:'3',practice:'1–3 years',preference:i%3?'Cutter':'Handler'};
+      const signup=await app.post({action:'register',event,name,...fields});
+      if (!signup.ok) throw Error('Preview signup failed for '+event);
+    }
+  }
+  http.createServer((req,res)=>serve(req,res).catch(()=>res.writeHead(400).end()))
+    .listen(port,'127.0.0.1',()=>console.log('Local preview '+origin+'/?event=monday'));
+}
+main();

@@ -2,6 +2,7 @@ const config = require('../config.js');
 
 const READ_ACTIONS = new Set(['status', 'players', 'teams', 'analytics']);
 const WRITE_ACTIONS = new Set(['register', 'cancel']);
+const MONDAY_SKILLS = new Set(['basics', 'advanced', 'moving', 'stacks', 'defense', 'other', 'any']);
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
 // Return JSON on this site's origin. Google ContentService redirects are followed
@@ -18,7 +19,7 @@ module.exports = async function signup(req, res) {
     return send(405, {ok:false, error:'Method not allowed.'});
   }
 
-  let body, action;
+  let body, action, event;
   try {
     if (req.method === 'POST') {
       body = req.body;
@@ -28,16 +29,39 @@ module.exports = async function signup(req, res) {
       action = body.action;
       if (!WRITE_ACTIONS.has(action)) throw new Error('Invalid action');
       if (JSON.stringify(body).length > 16000) throw new Error('Request too large');
-      const fields = action === 'register'
-        ? ['name', 'gender', 'throwing', 'catch', 'fitness', 'experience', 'preference', 'practice']
-        : ['name', 'regId'];
+      event = body.event === undefined ? 'friday' : body.event;
+      const fields = action === 'cancel' ? ['name', 'regId'] : event === 'monday'
+        ? ['name', 'level']
+        : ['name', 'gender', 'throwing', 'catch', 'fitness', 'experience', 'preference', 'practice'];
       if (fields.some(key => typeof body[key] !== 'string' || !body[key].trim())) throw new Error('Missing fields');
       // Forward only the public registration contract, never cookies or tokens.
-      body = Object.fromEntries(['action', ...fields].map(key => [key, body[key]]));
+      const payload = Object.fromEntries(['action', ...fields].map(key => [key, body[key]]));
+      if (event === 'monday') {
+        if (body.name.trim().length > 80) throw new Error('Invalid name');
+        // Older Apps Script deployments ignore extra fields, including event.
+        // Distinct actions prevent a Monday request from changing the Friday roster.
+        payload.action = 'monday_' + action;
+        payload.event = event;
+        if (action === 'register') {
+          const {level, skills, comment = ''} = body;
+          if (!/^[1-5]$/.test(level) || !Array.isArray(skills) || skills.length < 1 || skills.length > 3 ||
+              new Set(skills).size !== skills.length || skills.some(id => !MONDAY_SKILLS.has(id)) ||
+              (skills.includes('any') && skills.length !== 1) ||
+              typeof comment !== 'string' || comment.length > 300 ||
+              (skills.includes('other') && !comment.trim())) throw new Error('Invalid training choices');
+          payload.skills = skills;
+          payload.comment = skills.includes('other') ? comment.trim() : '';
+        }
+      }
+      body = payload;
     } else {
-      action = new URL(req.url, 'http://localhost').searchParams.get('action');
+      const query = new URL(req.url, 'http://localhost').searchParams;
+      event = query.get('event') ?? 'friday';
+      action = query.get('action');
       if (!READ_ACTIONS.has(action)) throw new Error('Invalid action');
+      if (event === 'monday' && action !== 'status' && action !== 'players') throw new Error('Invalid Monday action');
     }
+    if (event !== 'friday' && event !== 'monday') throw new Error('Invalid event');
   } catch (_) {
     return send(400, {ok:false, error:'Invalid signup request.'});
   }
@@ -49,7 +73,10 @@ module.exports = async function signup(req, res) {
     let target = new URL(config.endpoint);
     const upstreamOrigin = target.origin;
     let method = req.method;
-    if (method === 'GET') target.searchParams.set('action', action);
+    if (method === 'GET') {
+      target.searchParams.set('action', event === 'monday' ? 'monday_' + action : action);
+      if (event === 'monday') target.searchParams.set('event', event);
+    }
     for (let redirects = 0; redirects <= 5; redirects++) {
       if (method === 'POST') mutationSent = true;
       const response = await fetch(target, {

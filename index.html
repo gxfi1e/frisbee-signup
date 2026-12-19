@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>KAUST Happy Frisbee Signup</title>
   <script src="./config.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <style>
     .spinner{
@@ -772,9 +772,110 @@
       #scrollHint button{display:none}
     }
   </style>
+  <link rel="stylesheet" href="./sessions.css">
+  <link rel="stylesheet" href="./tactics.css">
 </head>
 
 <body>
+  <header class="siteHeader">
+    <div class="brand">
+      <svg viewBox="0 0 54 39" width="51" height="37" aria-hidden="true">
+        <path fill="#ea852e" d="M0 30 20 17l3 5L4 33l14-11ZM6 37l21-13-1 4Z"/>
+        <g transform="rotate(-21 32 16)">
+          <ellipse fill="#005947" cx="31" cy="17" rx="22" ry="10"/>
+          <ellipse fill="none" stroke="#f5f7f4" stroke-width="1.9" cx="31" cy="14" rx="18" ry="6.7"/>
+          <path d="M20 15Q30 9 42 14" stroke="#f5f7f4" fill="none" stroke-width="1.3"/>
+        </g>
+      </svg>
+      <span data-zh="KAUST 快乐飞盘">KAUST Happy Frisbee</span>
+    </div>
+    <nav class="eventNav" aria-label="Sessions">
+      <button type="button" id="mondayTab" aria-controls="mondayPage" data-zh="周一训练">Monday</button>
+      <button type="button" id="fridayTab" aria-controls="fridayPage" data-zh="周五比赛">Friday</button>
+    </nav>
+    <button id="language" type="button">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="9.6"/><ellipse cx="12" cy="12" rx="4.3" ry="9.6"/><path d="M2.4 12h19.2"/>
+      </svg>
+      <span lang="zh-Hans">中文</span>
+    </button>
+  </header>
+  <main>
+    <div class="eventHero">
+      <div class="eventMeta">
+        <span id="sessionDate"></span>
+        <a id="sessionLocation" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+      <h1 id="sessionTitle"></h1>
+      <div id="mondayTimes" class="sessionTimes">
+        <span><b>19:30 – 20:40</b> <span data-zh="训练">Training</span></span>
+        <span><b>20:40 – 21:40</b> <span data-zh="比赛">Game</span></span>
+      </div>
+      <div id="fridayTimes" class="sessionTimes" hidden>
+        <span id="fridayTime"></span><span data-zh="5 对 5 · 14–24 人">5v5 · 14–24 players</span>
+      </div>
+    </div>
+    <div id="mondayPage" hidden>
+      <a href="#tactics" class="jumpPlays"><span data-zh="看进攻跑位动画">Watch the offensive plays</span> ↓</a>
+      <div class="mondayGrid">
+        <section class="trainingCard" aria-labelledby="trainingTitle">
+          <div class="trainingHeading">
+            <h2 id="trainingTitle" data-zh="周一报名">Monday signup</h2>
+            <span id="mState" role="status"></span>
+          </div>
+          <div class="rosterProgress">
+            <span id="mCount"></span>
+            <span data-zh="至少 12 人成行">12 needed to play</span>
+          </div>
+          <div class="capacity"><div id="mFill"></div></div>
+          <div class="signWindow" data-zh="报名时间为周六 20:00 至周一 15:00（吉达时间）">Sign up Sat 20:00 – Mon 15:00 · Jeddah time</div>
+          <div id="mNotice" role="status" hidden></div>
+          <button id="mRetry" type="button" hidden data-zh="刷新报名状态">Refresh signup status</button>
+          <form id="trainingForm" novalidate>
+            <label for="mName" data-zh="姓名">Full name</label>
+            <input id="mName" name="name" autocomplete="name" maxlength="80" required>
+            <fieldset>
+              <legend data-zh="飞盘综合水平">Overall skill level</legend>
+              <div id="levels"></div>
+              <p id="levelDescription" aria-live="polite"></p>
+            </fieldset>
+            <fieldset>
+              <legend><span data-zh="想练哪些基本功？">What would you like to practice?</span></legend>
+              <div class="skillLimit"><span data-zh="选 1 至 3 项">Choose 1 to 3 topics</span><span id="choiceCount" aria-live="polite"></span></div>
+              <div id="topics"></div>
+              <div id="suggestion" hidden>
+                <label for="mComment" data-zh="写下想练的内容（最多 300 字）">Describe your drill (up to 300 characters)</label>
+                <textarea id="mComment" rows="3" maxlength="300"></textarea>
+              </div>
+            </fieldset>
+            <button type="submit" id="mSubmit" disabled></button>
+          </form>
+          <div id="mResult" role="status" hidden></div>
+          <button type="button" id="mCopy" hidden data-zh="复制报名编号">Copy RegID</button>
+          <details id="mPlayers">
+            <summary data-zh="已报名球员">Registered players</summary>
+            <ol id="mList"></ol>
+            <div class="rosterTools">
+              <button type="button" id="mCopyList" disabled data-zh="复制名单">Copy list</button>
+              <span id="mListNotice" role="status"></span>
+            </div>
+          </details>
+          <details id="mCancel">
+            <summary data-zh="取消周一报名">Cancel Monday signup</summary>
+            <form id="mCancelForm" novalidate>
+              <label for="mCancelName" data-zh="报名时的姓名">Name used to sign up</label>
+              <input id="mCancelName" required maxlength="80">
+              <label for="mCancelId" data-zh="周一报名编号">Monday RegID</label>
+              <input id="mCancelId" required autocomplete="off">
+              <button type="submit" id="mCancelBtn" disabled data-zh="确认取消报名">Confirm cancellation</button>
+            </form>
+            <div id="mCancelResult" role="status" hidden></div>
+          </details>
+        </section>
+        <section id="tactics"></section>
+      </div>
+    </div>
+    <div id="fridayPage" hidden>
   <div id="overlay" style="
     display:none;
     position:fixed;
@@ -800,7 +901,6 @@
 
   <div class="wrap">
     <div class="card">
-      <h1>Friday Frisbee Signup</h1>
 
       <div class="bar" aria-label="Status pills (swipe)">
         <span id="countPill" class="pill">Loading...</span>
@@ -1017,8 +1117,7 @@
       <div id="teamsSection">
         <div class="teamtitle">Teams (auto after cutoff)</div>
         <div class="hint" style="margin-top:6px;">
-          After Friday 15:00, teams are automatically generated and shown here.
-          If players ≥ <b id="fourTeamMin"></b> → 4 teams; otherwise 2 teams.
+          Teams are drawn after Friday 3 PM. With 14–23 players we form 2 teams. At <b id="fourTeamMin"></b> players we form 4 teams.
         </div>
         <button id="refreshTeamsBtn" type="button" class="secondary">Refresh Teams</button>
         <div id="teamsStatus" class="status"></div>
@@ -1085,6 +1184,8 @@
     <button type="button" id="scrollHintBtn">Go</button>
   </div>
 
+    </div>
+  </main>
   <script>
     const CFG = {
       endpoint: "",
@@ -1099,7 +1200,7 @@
 
     function getConfiguredMaxPlayers(){
       const n = Number(CFG.maxPlayers);
-      return Number.isFinite(n) && n > 0 ? n : 32;
+      return Number.isFinite(n) && n > 0 ? n : 24;
     }
 
     const overlay = document.getElementById("overlay");
@@ -1193,7 +1294,7 @@
     const LS_REGID = "frisbee_last_regid";
     const LS_AUTO_PROFILE = "frisbee_profile_auto_v2";
     const LS_PROFILE_AUTO_RESTORE = "frisbee_profile_auto_restore_v1";
-    const LS_STATUS_CACHE = "frisbee_status_cache_v1";
+    const LS_STATUS_CACHE = "frisbee_friday_status_v2";
     const LS_PLAYERS_CACHE = "frisbee_players_cache_v1";
     const LS_ANALYTICS_CACHE = "frisbee_analytics_cache_v1";
     const STATUS_CACHE_MAX_AGE_MS = 20 * 60 * 1000;
@@ -1500,7 +1601,7 @@
 
     function getMinimumPlayersToPlay(){
       const n = Number(CFG.minimumPlayersToPlay);
-      return Number.isFinite(n) && n > 0 ? Math.floor(n) : 12;
+      return Number.isFinite(n) && n > 0 ? Math.floor(n) : 14;
     }
 
     function isCancelledForLowPlayers(data){
@@ -2274,6 +2375,10 @@
 
       const values = daily.map(x => x.hasData ? Math.round(x.avg) : null);
 
+      if (!window.Chart) {
+        aqiTrendChartCanvas.style.display = "none";
+        return;
+      }
       aqiChart = new Chart(aqiTrendChartCanvas, {
         type: "line",
         data: {
@@ -2601,7 +2706,7 @@
       const rawCount = Number(data?.count);
       const rawMax = Number(data?.max);
       const count = Number.isFinite(rawCount) && rawCount >= 0 ? rawCount : 0;
-      const max = Number.isFinite(rawMax) && rawMax > 0 ? rawMax : getConfiguredMaxPlayers();
+      const max = Number.isFinite(rawMax) && rawMax > 0 ? Math.min(rawMax, getConfiguredMaxPlayers()) : getConfiguredMaxPlayers();
       const isFull = max > 0 && count >= max;
       const hasCount = data && Object.prototype.hasOwnProperty.call(data, "count");
       const hasMax = data && Object.prototype.hasOwnProperty.call(data, "max");
@@ -2618,15 +2723,22 @@
         (hasCount && hasMax) ||
         (hasMax && hasOpen)
       );
-      const open = inferredOpen && !isFull && hasCutoff && !isAfterCutoffFromIso(data.cutoffIso);
+      const opens = data?.opensIso ? Date.parse(data.opensIso) : Date.parse(data?.cutoffIso) - 48 * 3600000;
+      const open = inferredOpen && Date.now() >= opens && !isFull && hasCutoff && !isAfterCutoffFromIso(data.cutoffIso);
       return {
         ...data,
         ok: data?.ok === false ? false : usable,
         count,
         max,
         isFull,
+        opensIso: Number.isFinite(opens) ? new Date(opens).toISOString() : "",
         open
       };
+    }
+
+    function canCancelFriday(){
+      return Date.now() >= Date.parse(latestStatusData?.opensIso) &&
+        Date.now() < Date.parse(latestStatusData?.cutoffIso);
     }
 
     function isAfterCutoffFromIso(cutoffIso){
@@ -2700,6 +2812,14 @@
       } else if (airQualityPolicy.mode === "cancelled") {
         statusPill.textContent = "CANCELLED";
         statusPill.className = "pill bad";
+      } else if (Date.now() < Date.parse(data.opensIso)) {
+        statusPill.textContent = "NOT OPEN YET";
+        statusPill.className = "pill";
+        timeLeftPill.textContent = "Opens Wed 3 PM";
+        return;
+      } else if (isAfterCutoffFromIso(data.cutoffIso)) {
+        statusPill.textContent = "CLOSED";
+        statusPill.className = "pill";
       } else if (airQualityPolicy.mode === "modified" && data.open && !data.isFull) {
         statusPill.textContent = "MODIFIED";
         statusPill.className = "pill warn";
@@ -2725,6 +2845,7 @@
     function updateSubmitButton(data = latestStatusData){
       // Background status/AQI updates must not unlock an active request.
       if (submitting) return;
+      cancelOpenBtn.disabled = cancelBtn.disabled = !canCancelFriday();
       if (!data?.cutoffIso || Number.isNaN(new Date(data.cutoffIso).getTime())) {
         btn.disabled = true;
         btn.textContent = "Checking status...";
@@ -2741,6 +2862,9 @@
       } else if (airQualityPolicy.blocksRegistration) {
         btn.disabled = true;
         btn.textContent = "Registration unavailable";
+      } else if (Date.now() < Date.parse(data.opensIso)) {
+        btn.disabled = true;
+        btn.textContent = "Opens Wednesday at 3 PM";
       } else if (data.isFull) {
         btn.disabled = true;
         btn.textContent = "Full";
@@ -2758,8 +2882,16 @@
         const data = await getStatus();
         if (data.ok === false) throw new Error(data.error || "status not ok");
 
+        if (latestStatusData?.weekKey && data.weekKey !== latestStatusData.weekKey) {
+          teamsLockedAfterLoaded = false;
+          teamsStatus.textContent = teamsOutput.textContent = "";
+          storageRemove(LS_PLAYERS_CACHE);
+          refreshPlayers(true);
+        }
         latestStatusData = data;
         writeCachedStatus(data);
+        renderGameInfo();
+        renderGameNotice();
         setPills(data);
         applySignupVisibility(data);
 
@@ -2906,7 +3038,7 @@
           <span>Minimum needed: ${escapeHtml(effective.minimum)}</span>
           <span>Cancelled due to not enough players</span>
         `;
-        tzLine.textContent = `Registration closes: Fri 3:00 PM | Jeddah local time`;
+        tzLine.textContent = `Registration: Wed 3:00 PM – Fri 3:00 PM · Jeddah time`;
         fourTeamMin.textContent = CFG.teamsMinForFour;
         return;
       }
@@ -2946,11 +3078,11 @@
         gameInfoLine1.innerHTML = `${CFG.gameTimeText} · ${loc}`;
         gameInfoLine2.innerHTML = `
           <span>Bring: 💧 👟 🥏 🔥</span>
-          <span>Format: 5v5 / 7v7 (with subs)</span>
+          <span>5v5 with substitutes · 14–24 players</span>
         `;
       }
 
-      tzLine.textContent = `Registration closes: Fri 3:00 PM | Jeddah local time`;
+      tzLine.textContent = `Registration: Wed 3:00 PM – Fri 3:00 PM · Jeddah time`;
       fourTeamMin.textContent = CFG.teamsMinForFour;
     }
 
@@ -3124,6 +3256,10 @@
       cancelStatus.textContent = "";
       cancelStatus.className = "status";
 
+      if (!canCancelFriday()) {
+        setStatusMessage(cancelStatus, "Registration is closed.", "warn");
+        return;
+      }
       const name = cancelName.value.trim();
       const regId = cancelId.value.trim();
 
@@ -3131,7 +3267,7 @@
         setStatusMessage(cancelStatus, "Please provide both Name and RegID.", "bad");
         return;
       }
-      if (!confirm("Confirm cancellation? (Buy Maojin a coffee ☕)")) return;
+      if (!confirm(document.documentElement.lang.startsWith("zh") ? "确定取消本次报名吗？（请 Maojin 喝杯咖啡 ☕）" : "Confirm cancellation? (Buy Maojin a coffee ☕)")) return;
 
       cancelBtn.disabled = true;
       cancelBtn.textContent = "Cancelling…";
@@ -3377,23 +3513,13 @@
 
       setTeamsBtnBeforeCutoff();
 
-      const st = latestStatusData || await refresh();
-      await refreshPlayers(true);
-
-      if (!st || !st.ok) {
-        setTeamsBtnBeforeCutoff();
-        return;
-      }
+      const st = latestStatusData;
+      if (!st?.ok || !isAfterCutoffFromIso(st.cutoffIso)) return;
 
       if (isCancelledForLowPlayers(st)) {
         teamsStatus.textContent = `Game cancelled: only ${Number(st?.count) || 0} players registered. Minimum needed is ${getMinimumPlayersToPlay()}.`;
         teamsStatus.className = "status warnText";
         hideTeamsBtn();
-        return;
-      }
-
-      if (st.open) {
-        setTeamsBtnBeforeCutoff();
         return;
       }
 
@@ -3420,24 +3546,35 @@
       applySignupVisibility(latestStatusData);
     }
 
+    const fridayPage = document.getElementById("fridayPage");
+    let fridayStarted = false;
+    function startFriday(){
       renderGameInfo();
       renderAnnouncementBoard();
       applySignupVisibility(latestStatusData);
-      refresh();
-    setInterval(refresh, 60 * 1000);
-    loadAqi();
-    setInterval(loadAqi, 30 * 60 * 1000);
-    setTimeout(async () => {
-      await refreshPlayers(true, true);
-      warmAnalyticsCache();
-    }, 1200);
-
-    autoTeamsByCutoff();
-    setInterval(autoTeamsByCutoff, 45000);
-
-    if (window.Chart && Chart.defaults && Chart.defaults.plugins && Chart.defaults.plugins.legend){
-      Chart.defaults.plugins.legend.onClick = () => {};
+      setTeamsBtnBeforeCutoff();
+      if (teamsLockedAfterLoaded) hideTeamsBtn();
+      updateSubmitButton();
+      refresh().then(autoTeamsByCutoff);
+      updateScrollHint();
+      if (fridayStarted) return;
+      fridayStarted = true;
+      loadAqi();
+      setInterval(() => {
+        if (fridayPage.hidden || document.hidden) return;
+        refresh().then(autoTeamsByCutoff);
+        if (playersArea.style.display !== "none") refreshPlayers(true);
+      }, 60000);
+      setInterval(() => { if (!fridayPage.hidden) loadAqi(); }, 30 * 60000);
+      setTimeout(() => {
+        refreshPlayers(true, true);
+        warmAnalyticsCache();
+      }, 1200);
     }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      if (window.Chart?.defaults?.plugins?.legend) Chart.defaults.plugins.legend.onClick = () => {};
+    }, { once:true });
 
     const analyticsDetails = document.getElementById("analyticsDetails");
     const anaStatus = document.getElementById("anaStatus");
@@ -3691,6 +3828,10 @@
       latestSummary.textContent =
         `Players: ${st.n} | Avg: ${st.avg} | Std: ${st.std} | Elite: ${pct(st.eliteFrac)}`;
       setAnalyticsCardsVisible(true);
+      if (!window.Chart) {
+        setAnalyticsChartsVisible(false);
+        return { hasRenderableData:true, skippedWeeks:filteredTrend.length !== rawTrend.length };
+      }
 
       destroyChart("hist");
       const bins = st.bins || {};
@@ -3816,7 +3957,7 @@
       if(analyticsLoading) return;
       analyticsLoading = true;
 
-      const cached = readCachedAnalytics();
+      const cached = window.Chart && readCachedAnalytics();
       if (cached) {
         const cachedRender = renderAnalyticsPayload(cached);
         anaStatus.textContent = cachedRender.skippedWeeks
@@ -3924,7 +4065,7 @@
     });
 
     function updateScrollHint(){
-      if(!scrollHint) return;
+      if(!scrollHint || fridayPage.hidden) return;
 
       if (signupArea && signupArea.style.display === "none") {
         scrollHint.style.display = "none";
@@ -4063,5 +4204,8 @@
       });
     })();
   </script>
+  <script src="./friday-language.js"></script>
+  <script src="./tactics.js"></script>
+  <script src="./sessions.js"></script>
 </body>
 </html>

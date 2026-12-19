@@ -6,10 +6,12 @@ const signupConfig = {
   gameTimeText: "Friday 7-10PM",
   locationText: "KAUST Stadiums 🏟 ",
   googleMapsLink: "https://maps.app.goo.gl/EMWe4tmD6z9rHBqU7",
+  mondayLocationText: "Pitch 4",
+  mondayGoogleMapsLink: "https://maps.app.goo.gl/pMdgNQmvps1X4VCE9",
 
-  maxPlayers: 32,
+  maxPlayers: 24,
   teamsMinForFour: 24,
-  minimumPlayersToPlay: 12,
+  minimumPlayersToPlay: 14,
 
   registrationEnabled: true,
   registrationOffTitle: "Registration is off this Friday",

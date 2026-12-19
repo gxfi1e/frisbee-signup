@@ -17,8 +17,10 @@ async function completeForm(page) {
 
 test('signup works in a real browser without Google login', async t => {
   const server = http.createServer((req,res) => {
-    const file = req.url.split('?')[0] === '/config.js' ? 'config.js' : 'index.html';
-    res.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : 'text/html');
+    const file = req.url.split('?')[0].slice(1) || 'index.html';
+    if (!/^[a-z-]+\.(js|css|html|svg)$/.test(file) || !fs.existsSync(path.join(root,file))) return res.writeHead(404).end();
+    const types = {'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml'};
+    res.setHeader('Content-Type', types[path.extname(file)]);
     res.end(fs.readFileSync(path.join(root,file)));
   });
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
@@ -29,9 +31,13 @@ test('signup works in a real browser without Google login', async t => {
     async function session(options={}) {
       const context = await browser.newContext({viewport:{width:390,height:844}, isMobile:true, hasTouch:true});
       const errors = [], posts = [], urls = [];
-      let status = {ok:true, open:true, count:4, max:32, cutoffIso:'2099-01-01T00:00:00Z'};
+      const status = {ok:true, event:'friday', open:true, count:4, max:24, opensIso:'2026-10-14T12:00:00Z',cutoffIso:'2026-10-16T12:00:00Z',...options.friday};
+      const monday = {ok:true, event:'monday', open:true, count:6, max:18, opensIso:'2026-10-10T17:00:00Z', cutoffIso:'2026-10-12T12:00:00Z', ...options.monday};
       const page = await context.newPage();
-      page.setDefaultTimeout(10000);
+      page.setDefaultTimeout(6000);
+      const time = new Date(options.time || (options.event==='monday' ? '2026-10-11T12:00Z' : '2026-10-15T12:00Z'));
+      if (options.movingClock) await page.clock.install({time});
+      else await page.clock.setFixedTime(time);
       page.on('pageerror', err => errors.push(err.message));
       await context.route('**/*', async route => {
         const req = route.request(), url = req.url();
@@ -44,10 +50,15 @@ test('signup works in a real browser without Google login', async t => {
             if (options.delayPost) await new Promise(resolve => setTimeout(resolve,100));
             if (options.htmlResponse) return route.fulfill({status:502,contentType:'text/html',body:'<!doctype html><html><div>云端硬盘</div><p>Unable to open file</p></html>'});
             if (options.unconfirmed) return route.fulfill({status:502,json:{ok:false,uncertain:true,error:'The request may have been saved, but confirmation could not be retrieved.'}});
-            data = body.action === 'register' ? {ok:true, regId:'TEST-123', ...(options.ratingReview ? {ratingReview:{status:options.ratingReview}} : {})} : {ok:true};
+            data = body.action === 'register' ? {ok:true, regId:body.event==='monday'?'MON-TEST':'TEST-123', ...(options.ratingReview ? {ratingReview:{status:options.ratingReview}} : {})} : {ok:true};
           } else {
             const action = new URL(url).searchParams.get('action');
-            data = action === 'status' ? status : action === 'players' ? {ok:true, players:[]} : {ok:false};
+            const selected = new URL(url).searchParams.get('event') === 'monday' ? monday : status;
+            data = action === 'status' ? selected : action === 'players' ? {ok:true, players:[]} : {ok:false};
+            if (action==='players' && selected===monday) {
+              const players = options.mondayPlayers || [];
+              data = {ok:true,event:'monday',weekKey:'2026-10-12',count:players.length,players};
+            }
           }
           return route.fulfill({json:data}).catch(() => {});
         }
@@ -60,9 +71,10 @@ test('signup works in a real browser without Google login', async t => {
         const nativeSetTimeout = window.setTimeout.bind(window);
         window.setTimeout = (fn,ms,...args) => nativeSetTimeout(fn,ms===30000 && document.getElementById("btn")?.textContent === "Submitting…" ? 20 : ms,...args);
       });
-      await page.goto(origin);
-      await page.waitForFunction(() => !document.getElementById('btn').disabled);
-      return {context,page,errors,posts,urls,setStatus:value=>status=value};
+      await page.goto(origin+(options.event ? '/?event='+options.event : '/'));
+      if (await page.locator('#mondayPage').isVisible()) await page.waitForFunction(() => document.getElementById('mState').dataset.state !== 'loading');
+      else await page.waitForFunction(() => document.getElementById('statusPill').textContent !== 'Loading...');
+      return {context,page,errors,posts,urls};
     }
 
     await t.test('signup, local restore, opt-out, clear and cancellation', async () => {
@@ -181,6 +193,440 @@ test('signup works in a real browser without Google login', async t => {
         } finally {await h.context.close();}
       });
     }
+
+    await t.test('Monday automatically shows names, copies only the numbered list and handles clipboard failure', async () => {
+      const h=await session({event:'monday',monday:{count:2},mondayPlayers:[{name:'Alex',level:3},{name:'王 小明',regId:'private'}]});
+      try {
+        const {page}=h;
+        const copy=page.locator('#mCopyList');
+        await page.locator('#mList li').first().waitFor();
+        assert.deepEqual(await page.locator('#mList li').allTextContents(),['Alex','王 小明']);
+        assert.equal(h.urls.filter(url=>url.includes('action=players&event=monday')).length,1);
+        assert.equal(await copy.innerText(),'Copy list');
+        await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.listCopy=text;}}}));
+        await copy.click();
+        assert.equal(await page.evaluate(()=>window.listCopy),'1. Alex\n2. 王 小明');
+        assert.equal(await page.locator('#mListNotice').textContent(),'List copied.');
+        await page.locator('#language').click();
+        assert.equal(await copy.innerText(),'复制名单');
+        await page.evaluate(()=>{
+          navigator.clipboard.writeText=async()=>{throw Error('denied');};
+          document.execCommand=()=>false;
+        });
+        await copy.click();
+        assert.match(await page.locator('#mListNotice').textContent(),/复制失败/);
+        await page.locator('#mPlayers summary').click();
+        await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+        assert.equal(await copy.isVisible(),false);
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('Friday does not fetch the Monday list and empty or invalid lists cannot be copied', async () => {
+      for (const players of [[],[{name:null}]]) {
+        const h=await session({monday:{count:players.length},mondayPlayers:players});
+        try {
+          assert.equal(h.urls.some(url=>url.includes('action=players&event=monday')),false);
+          await h.page.locator('#mondayTab').click();
+          const notice=h.page.locator('#mListNotice');
+          await notice.filter({hasText:players.length?'Couldn’t load':'No players yet'}).waitFor();
+          assert.equal(await h.page.locator('#mCopyList').isDisabled(),true);
+          assert.deepEqual(h.errors,[]);
+        } finally {await h.context.close();}
+      }
+    });
+
+    await t.test('Monday protects the skill limit, translates in place and keeps a separate receipt', async () => {
+      const h=await session({event:'monday'});
+      const {page}=h;
+      try {
+        assert.equal(await page.locator('html').getAttribute('lang'),'en');
+        assert.equal(await page.locator('#form').isVisible(),false);
+        assert.equal(await page.locator('#topics input').count(),7);
+        await page.locator('#mName').fill('Test Player');
+        await page.locator('#levels label').nth(3).click();
+        await page.locator('#mSubmit').click();
+        assert.match(await page.locator('#mResult').textContent(),/Choose/);
+        await page.locator('#topics [value=other]').check();
+        await page.locator('#mSubmit').click();
+        assert.equal(h.posts.length,0);
+        await page.locator('#mComment').fill('Break throws');
+        await page.locator('#topics [value=advanced]').check();
+        await page.locator('#topics [value=defense]').check();
+        assert.equal(await page.locator('#topics [value=moving]').isDisabled(),true);
+        await page.locator('#language').click();
+        assert.equal(await page.locator('html').getAttribute('lang'),'zh-Hans');
+        assert.equal(await page.locator('#mComment').inputValue(),'Break throws');
+        assert.match(await page.locator('#levelDescription').textContent(),/熟练/);
+        await page.locator('#mSubmit').click();
+        await page.locator('#mResult.okText').waitFor();
+        assert.match(await page.locator('#mResult').textContent(),/报名成功.*MON-TEST/);
+        assert.deepEqual(h.posts,[{action:'register',name:'Test Player',event:'monday',level:'4',skills:['advanced','defense','other'],comment:'Break throws'}]);
+        await page.reload();
+        assert.equal(await page.locator('#language').innerText(),'English');
+        assert.equal(await page.locator('#mName').inputValue(),'Test Player');
+        assert.equal(await page.locator('#mCancelId').inputValue(),'MON-TEST');
+        assert.equal(await page.locator('#cancelId').inputValue(),'');
+        assert.equal(await page.locator('#name').inputValue(),'');
+        await page.locator('#topics [value=any]').check();
+        assert.equal(await page.locator('#topics [value=other]').isDisabled(),true);
+        await page.locator('#mCancel summary').click();
+        page.once('dialog',d=>d.accept());
+        await page.locator('#mCancelBtn').click();
+        await page.locator('#mCancelResult.okText').waitFor();
+        assert.deepEqual(h.posts[1], {action:'cancel',event:'monday',name:'Test Player',regId:'MON-TEST'});
+        assert.equal(await page.locator('#mCancelId').inputValue(),'');
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('Friday language switch preserves form values and translates live status and receipt', async () => {
+      const h=await session();
+      try {
+        const {page}=h;
+        await completeForm(page);
+        await page.locator('#language').click();
+        assert.match(await page.locator('#countPill').textContent(),/已报名 4 \/ 24 人/);
+        assert.match(await page.locator('#throwing option:checked').textContent(),/正手/);
+        assert.equal(await page.locator('#throwing').inputValue(),'3');
+        assert.equal(await page.locator('#name').inputValue(),savedProfile.name);
+        await page.locator('#btn').click();
+        await page.locator('#status.okText').waitFor();
+        assert.match(await page.locator('#status').textContent(),/报名.*TEST-123/);
+        await page.locator('#language').click();
+        assert.match(await page.locator('#status').textContent(),/Submitted!.*TEST-123/);
+        assert.equal(await page.locator('#gender').inputValue(),'Male');
+        await page.locator('#mondayTab').click();
+        assert.equal(await page.locator('#mCancelId').inputValue(),'');
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('Monday requires a valid receipt, preserves profile on HTML and never retries a write', async () => {
+      const h=await session({event:'monday',htmlResponse:true});
+      try {
+        const {page}=h;
+        await page.locator('#mName').fill('Test Player');
+        await page.locator('#levels label').first().click();
+        await page.locator('#topics [value=any]').check();
+        await page.locator('#mSubmit').click();
+        await page.locator('#mResult.warnText').waitFor();
+        assert.match(await page.locator('#mResult').textContent(),/Check the Monday player list/);
+        assert.equal(await page.locator('#mCancelId').inputValue(),'');
+        await page.reload();
+        assert.equal(await page.locator('#mName').inputValue(),'Test Player');
+        assert.equal(h.posts.length,1);
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('The homepage follows Jeddah dates and keeps each session visible past its cutoff', async () => {
+      const h=await session({time:'2026-10-10T16:59:00Z',movingClock:true});
+      try {
+        const {page}=h;
+        const check=async (event)=>{
+          assert.equal(await page.locator('#'+event+'Tab').getAttribute('aria-pressed'),'true');
+          assert.equal(await page.locator('#'+event+'Page').isVisible(),true);
+          const link=page.locator('#sessionLocation');
+          assert.equal(await link.getAttribute('href'),event==='monday'
+            ?'https://maps.app.goo.gl/pMdgNQmvps1X4VCE9':'https://maps.app.goo.gl/EMWe4tmD6z9rHBqU7');
+          if (event==='monday') assert.equal(await link.textContent(),'Pitch 4');
+        };
+        await check('monday');
+        await page.clock.fastForward(60000); // Sat 20:00
+        await check('monday');
+        await page.locator('#language').click();
+        await check('monday');
+        await page.clock.fastForward(43*3600000); // Mon 15:00
+        await check('monday');
+        await page.clock.fastForward(9*3600000-60000); // Mon 23:59
+        await check('monday');
+        await page.clock.fastForward(60000); // Tue 00:00
+        await check('monday');
+        await page.clock.fastForward(24*3600000-60000); // Tue 23:59
+        await check('monday');
+        await page.clock.fastForward(60000); // Wed 00:00
+        await check('friday');
+        assert.equal(await page.locator('#sessionLocation').textContent(),'KAUST 运动场');
+        await page.clock.fastForward(15*3600000); // Wed 15:00
+        await check('friday');
+        await page.clock.fastForward(48*3600000); // Fri 15:00
+        await check('friday');
+        await page.clock.fastForward(9*3600000-60000);
+        await check('friday');
+        await page.clock.fastForward(60000); // Sat 00:00
+        await check('monday');
+        assert.equal(h.posts.length,0);
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('Resuming recalculates the default but respects manual and linked sessions', async () => {
+      const h=await session({time:'2026-10-11T08:00Z'});
+      try {
+        const {page}=h;
+        const resume=()=>page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+        assert.equal(await page.locator('#mondayPage').isVisible(),true);
+        await page.clock.setFixedTime(new Date('2026-10-14T12:00Z'));
+        await resume();
+        assert.equal(await page.locator('#fridayPage').isVisible(),true);
+        await page.locator('#mondayTab').click();
+        await resume();
+        assert.equal(await page.locator('#mondayPage').isVisible(),true);
+        await page.reload();
+        assert.equal(await page.locator('#sessionLocation').textContent(),'Pitch 4');
+        await page.clock.setFixedTime(new Date('2026-10-10T17:00Z'));
+        await page.goto(origin+'/?event=friday');
+        await resume();
+        assert.equal(await page.locator('#fridayPage').isVisible(),true);
+        assert.equal(await page.locator('#sessionLocation').textContent(),'KAUST Stadiums');
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('Registration windows, minimums and capacity are independent of local timezone', async () => {
+      for (const [time,count,expected] of [
+        ['2026-10-10T16:59Z',0,'early'],['2026-10-10T17:00Z',0,'open'],
+        ['2026-10-12T11:59Z',18,'full'],['2026-10-12T12:00Z',11,'cancelled'],['2026-10-12T12:00Z',12,'closed']
+      ]) {
+        const h=await session({event:'monday',time,monday:{count}});
+        try {
+          assert.equal(await h.page.locator('#mState').getAttribute('data-state'),expected);
+          assert.equal(await h.page.locator('#mSubmit').isEnabled(),expected==='open');
+          assert.equal(await h.page.locator('#mCancelBtn').isEnabled(),['open','full'].includes(expected));
+          assert.equal(await h.page.locator('#tactics').isVisible(),true);
+          assert.deepEqual(h.errors,[]);
+        } finally {await h.context.close();}
+      }
+      for (const [time,count,expected] of [
+        ['2026-10-14T11:59Z',0,'NOT OPEN YET'],['2026-10-14T12:00Z',0,'OPEN'],
+        ['2026-10-16T11:59Z',24,'FULL'],['2026-10-16T12:00Z',13,'CANCELLED'],['2026-10-16T12:00Z',14,'CLOSED']
+      ]) {
+        const h=await session({event:'friday',time,friday:{count}});
+        try {
+          assert.equal(await h.page.locator('#statusPill').textContent(),expected);
+          assert.equal(await h.page.locator('#btn').isEnabled(),expected==='OPEN');
+          assert.equal(h.urls.some(url=>url.includes('action=teams')), expected==='CLOSED');
+          assert.deepEqual(h.errors,[]);
+        } finally {await h.context.close();}
+      }
+    });
+
+    await t.test('Monday signup stays closed on invalid status and is still usable without storage', async () => {
+      for (const monday of [{event:'friday'},{opensIso:'bad date'},{count:-1},{cutoffIso:'bad date'},{open:'false'}]) {
+        const h=await session({event:'monday',monday});
+        try {
+          assert.equal(await h.page.locator('#mSubmit').isDisabled(),true);
+          assert.equal(await h.page.locator('#mRetry').isVisible(),true);
+          assert.deepEqual(h.errors,[]);
+        } finally {await h.context.close();}
+      }
+      const h=await session({event:'monday',noStorage:true});
+      try {
+        await h.page.locator('#mName').fill('Test');
+        await h.page.locator('#levels label').first().click();
+        await h.page.locator('#topics [value=any]').check();
+        await h.page.locator('#mSubmit').click();
+        await h.page.locator('#mResult.okText').waitFor();
+        assert.match(await h.page.locator('#mResult').textContent(),/Keep this ID/);
+        assert.equal(await h.page.locator('#mCancelId').inputValue(),'MON-TEST');
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('A page left open past the deadline blocks writes even before the next refresh', async () => {
+      for (const event of ['monday','friday']) {
+        const h=await session({event});
+        try {
+          const {page}=h;
+          if (event==='monday'){
+            await page.locator('#mName').fill('Test');
+            await page.locator('#levels label').first().click();
+            await page.locator('#topics [value=any]').check();
+          } else await completeForm(page);
+          await page.clock.setFixedTime(new Date(event==='monday'?'2026-10-12T12:00Z':'2026-10-16T12:00Z'));
+          await page.locator(event==='monday'?'#trainingForm':'#form').evaluate(node=>node.requestSubmit());
+          assert.equal(h.posts.length,0);
+          assert.equal(await page.locator(event==='monday'?'#mSubmit':'#btn').isDisabled(),true);
+          assert.deepEqual(h.errors,[]);
+        } finally {await h.context.close();}
+      }
+    });
+
+    await t.test('Eight plays with stepping, speed, flow and all isolation finishes', async () => {
+      const h=await session({event:'monday'});
+      try {
+        const {page}=h;
+        await page.locator('#tactics').scrollIntoViewIfNeeded();
+        await page.locator('#playRestart').click();
+        await page.locator('#tactics select').selectOption('0.5');
+        for (let i=0;i<8;i++){
+          if([0,4,7].includes(i)) await page.locator('[data-group]').nth([0,4,7].indexOf(i)).click();
+          await page.locator('[data-play="'+i+'"]').click();
+          assert.equal(await page.locator('#tactics .playField').count(),1);
+          assert.equal(await page.locator('#tactics [id^=player] circle:first-child').count(),[2,2,2,2,3,2,2,5][i]);
+          await page.locator('#playNext').click();
+          await page.locator('#playPrev').click();
+          if (i===7) {
+            await page.locator('[data-direction="1"]').click();
+            await page.locator('#playNext').click();
+            assert.equal(await page.locator('#playerC1').getAttribute('transform'),'translate(421 160)');
+            assert.equal(await page.locator('#playerC2').getAttribute('transform'),'translate(79 106)');
+          }
+          if ([1,4,5,6,7].includes(i)) {
+            const routes=new Set();
+            for (const choice of await page.locator('[data-choice]').all()){
+              await choice.click();
+              await page.locator('[data-step]').last().click();
+              assert.ok(await page.locator('#playMessage').textContent());
+              routes.add(await page.locator('#playRoutes path').last().getAttribute('d'));
+            }
+            assert.equal(routes.size,[1,7].includes(i)?3:2);
+            if (i===5) assert.equal(await page.locator('.playChances [role=group]').last().locator('button').count(),1);
+          }
+        }
+        await page.locator('#language').click();
+        assert.equal(await page.locator('#tactics select').inputValue(),'0.5');
+        assert.match(await page.locator('#playHeading').textContent(),/进攻/);
+        await page.locator('#tactics summary').click();
+        assert.match(await page.locator('#tactics dl').innerText(),/Huck/);
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('All plays mirror the force, flights and catches without resetting the play', async () => {
+      const h=await session({event:'monday'});
+      try {
+        const {page}=h;
+        await page.locator('#playRestart').click();
+        const frames=await page.evaluate(()=>{
+          const find=s=>document.querySelector(s);
+          const click=s=>find(s).click();
+          const point=node=>{
+            const {e,f}=node.transform.baseVal.getItem(0).matrix;
+            return [e,f];
+          };
+          const frame=()=>({
+            pieces:[...document.querySelectorAll('.playField [transform]')].map(point),
+            routes:[...document.querySelectorAll('#playRoutes path')].map(path=>{
+              const {x,y}=path.getPointAtLength(path.getTotalLength()/2);
+              return [x,y];
+            }),
+            step:find('[data-step][aria-current=step]').dataset.step,
+            choice:find('[data-choice][aria-pressed=true]')?.textContent,
+            direction:find('[data-direction][aria-pressed=true]')?.dataset.direction
+          });
+          const result=[];
+          for (let play=0;play<8;play++) {
+            if (play===4 || play===7) click('[data-group="'+(play===4?1:2)+'"]');
+            click('[data-play="'+play+'"]');
+            const options=document.querySelectorAll('[data-choice]').length;
+            for (let i=0;i<(options||1);i++){
+              if (options) click('[data-choice="'+i+'"]');
+              click('#playRestart');
+              const initial=['H','disc',...(find('#playerS') ? ['S'] : [])].map(id=>point(find('#player'+id)));
+              const marker=point(find('#playMarker'));
+              const plate=find('#playMarker');
+              if (plate.width.baseVal.value<3*plate.height.baseVal.value || plate.transform.baseVal.getItem(1).angle>=0) throw Error('marker');
+              const cutter=find('#playerC') && point(find('#playerC'));
+              const run=find('#playRoutes path');
+              const {x,y}=run.getPointAtLength(run.getTotalLength());
+              click('#playNext');
+              const fake=['S','C','disc'].map(id=>find('#player'+id) && point(find('#player'+id)));
+              while (!find('#playNext').disabled) click('#playNext');
+              const receiver=point(find(play===5 || play===6 || (play===4 && i===1) ? '#playerC' : play===7 && !i ? '#playerC3' : '#playerS'));
+              const disc=point(find('#playerdisc'));
+              const pass=find('#playRoutes path:last-child');
+              const release=pass.getPointAtLength(0).x;
+              // Check the disc's clearance in the diagonal marker's own coordinates.
+              const local=plate.getCTM().inverse().multiply(pass.getCTM());
+              const box=plate.getBBox();
+              for (let d=0;d<pass.getTotalLength();d+=3) {
+                const {x,y}=pass.getPointAtLength(d).matrixTransform(local);
+                const gap=Math.hypot(Math.max(0,Math.abs(x)-box.width/2),Math.max(0,Math.abs(y)-box.height/2));
+                if (gap<10) throw Error('Throw hits marker in play '+play+', choice '+i);
+              }
+              const right=frame();
+              click('[data-force="1"]');
+              const left=frame();
+              if(find('#playMarker').transform.baseVal.getItem(1).angle<=0) throw Error('mirror marker');
+              click('[data-force="0"]');
+              result.push({play,i,initial,marker,cutter,fake,release,turn:[x,y],receiver,disc,right,left,restored:frame()});
+            }
+          }
+          return result;
+        });
+        for (const {play,i,initial:[[hx,hy],[dx],[sx]=[]],marker:[mx,my],cutter,fake,release,turn:[tx,ty],receiver:[x,y],disc,right,left,restored} of frames){
+          assert.ok(dx>hx && hx>300 && mx<hx && my<hy);
+          assert.deepEqual(right,restored);
+          assert.equal(right.step,left.step);
+          const mirrored=left.pieces.concat(left.routes);
+          right.pieces.concat(right.routes).forEach(([x,y],j)=>{
+            assert.ok(Math.abs(x+mirrored[j][0]-500)<0.01 && Math.abs(y-mirrored[j][1])<0.01);
+          });
+          if ([1,4,5,6].includes(play)) {
+            const forehand=i!==1 || play===6;
+            assert.equal(release>hx,forehand);
+            assert.equal(right.choice,forehand?'Forehand OI':'Backhand OI');
+            assert.equal(left.choice,forehand?'Backhand OI':'Forehand OI');
+            if (i) assert.deepEqual(fake[2],[hx-19,hy]);
+            else assert.ok(x>hx && disc[0]>x);
+          }
+          if (play===1 && i) {
+            const [ax,ay]=fake[0];
+            assert.ok(Math.abs(Math.atan2(ax-hx,hy-ay)*180/Math.PI-10)<0.5);
+            assert.ok(disc[0]<x && 500-disc[0]>=243 && 500-disc[0]<=303 && disc[1]<=127);
+          }
+          if (play===4) {
+            assert.deepEqual(cutter,[250,175]);
+            assert.deepEqual(fake[1],cutter);
+            if (i) assert.ok(disc[0]<x && x<sx && y<hy);
+          }
+          if (play===5 && i) assert.ok(disc[0]<x && x<hx && y===fake[1][1]);
+          if (play===6 && i) assert.ok(disc[1]<y && y<72 && x>hx);
+          if (play===2 || play===3) assert.ok(ty<hy && (tx-sx)===hy-ty);
+          if (play===2) assert.ok(y>hy && tx-x===y-ty);
+          if (play===3 || (play===7 && i===2)) assert.deepEqual([x,y],[hx,hy+50]);
+          if (play===7) assert.notEqual(right.direction,left.direction);
+        }
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('End zone OI throws lead each numbered cutter on either force and first cut', async () => {
+      const h=await session({event:'monday'});
+      try {
+        const {page}=h;
+        await page.locator('#playRestart').click();
+        await page.locator('[data-group="2"]').click();
+        const passes=await page.evaluate(()=>{
+          const find=s=>document.querySelector(s);
+          const select=(key,i)=>find('[data-'+key+'="'+i+'"]').click();
+          const records=[];
+          for (const force of [0,1]) for (const direction of [0,1]) for (const i of [0,1,2]){
+            select('force',force);
+            select('direction',direction);
+            select('receiver',i);
+            while (!find('#playNext').disabled) find('#playNext').click();
+            const pass=find('#playRoutes path:last-child');
+            const {x,y}=pass.getPointAtLength(pass.getTotalLength());
+            const hand=find('[data-receiver][aria-pressed=true]').textContent;
+            const cutter=find('#playerC'+(i+1)).transform.baseVal.getItem(0).matrix;
+            records.push({force,direction,i,x,y,hand,cx:cutter.e,cy:cutter.f,from:pass.getPointAtLength(0).x,d:pass.getAttribute('d')});
+          }
+          return records;
+        });
+        for (const {force,direction,i,x,y,hand,cx,cy,from,d} of passes) {
+          const right=i===2 ? !!force : i!==direction;
+          assert.equal(from>(force?140:360),right);
+          assert.equal(hand,(i+1)+' · '+(right?'Forehand':'Backhand')+' OI');
+          assert.match(d,/Q/);
+          assert.ok(y<209 && Math.hypot(x-cx,y-cy)<26);
+          assert.ok(i===2 ? y>cy : right ? x>cx : x<cx);
+        }
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
 
     await t.test('malformed saved profiles do not break startup or set invalid options', async () => {
       const h=await session();
