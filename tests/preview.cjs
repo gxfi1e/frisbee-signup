@@ -1,4 +1,4 @@
-// Local review only. Both windows are open here. Writes stay in memory.
+// Local review only. Writes stay in memory. Pass --closed-monday to review the survey.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,6 +9,7 @@ const events = {
   monday:setup('2026-10-11T10:00Z'),
   friday:setup('2026-10-15T10:00Z')
 };
+const closedMonday = process.argv.includes('--closed-monday');
 const port = Number(process.argv[2] || 4173);
 const origin = 'http://127.0.0.1:'+port;
 
@@ -29,8 +30,9 @@ async function serve(req,res){
     if (!Object.hasOwn(events,event)) return res.writeHead(400).end();
     const data = post ? await events[event].post(body) : await events[event].get(event,body.action);
     if (!post && body.action === 'status') {
-      data.opensIso = new Date(Date.now()-3600000).toISOString();
-      data.cutoffIso = new Date(Date.now()+86400000).toISOString();
+      const closed = event==='monday' && closedMonday;
+      data.opensIso = new Date(Date.now()-2*3600000).toISOString();
+      data.cutoffIso = new Date(Date.now()+(closed ? -3600000 : 86400000)).toISOString();
     }
     res.setHeader('Content-Type','application/json; charset=utf-8');
     return res.end(JSON.stringify(data));
@@ -40,8 +42,11 @@ async function serve(req,res){
   res.setHeader('Content-Type',types[path.extname(file)]+'; charset=utf-8');
   let text = fs.readFileSync(path.join(__dirname,'..',file),'utf8');
   if (file === 'index.html') {
+    const banner = closedMonday
+      ? ['Local preview · Monday signup closed · Sample data', '本地预览 · 周一报名已截止 · 示例数据']
+      : ['Local preview · Both sessions open for testing · No live signups', '本地预览 · 两场均可试报，数据仅保存在内存中'];
     text = text.replace(/<script defer src="https:.*?<\/script>/, '')
-      .replace('<body>','<body><div style="text-align:center;font-size:12px;color:#795518;padding:6px" data-zh="本地预览 · 两场均可试报，数据仅保存在内存中">Local preview · Both sessions open for testing · No live signups</div>')
+      .replace('<body>',`<body><div style="text-align:center;font-size:12px;color:#795518;padding:6px" data-zh="${banner[1]}">${banner[0]}</div>`)
       .replace('async function loadAqi(){','async function loadAqi(){ document.getElementById("aqiBox").hidden=true; return;');
   }
   res.end(text);
@@ -57,13 +62,18 @@ async function main(){
     const status=await app.get(event);
     if (status.event!==event || !status.open) throw Error('Expected an open '+event+' fixture');
     const names = ['Alex','Sam','Jules','Charlie','Lee','Kai','Ari','Robin','Jo','Pat'];
+    const preferences = [
+      ['moving','stacks','basics'],['moving','advanced'],['basics','moving'],['moving','defense'],
+      ['any'],['advanced','moving'],['advanced','stacks'],['basics'],['defense','moving'],['moving','advanced']
+    ];
     for (const [i,name] of names.entries()) {
-      const fields = event==='monday' ? {level:'3',skills:['moving']} :
+      const fields = event==='monday' ? {level:'3',skills:preferences[i]} :
         {gender:i%2?'Female':'Male',throwing:'3',catch:'3',fitness:'3',experience:'3',practice:'1–3 years',preference:i%3?'Cutter':'Handler'};
       const signup=await app.post({action:'register',event,name,...fields});
       if (!signup.ok) throw Error('Preview signup failed for '+event);
     }
   }
+  if (closedMonday) events.monday.setTime('2026-10-12T12:00Z');
   http.createServer((req,res)=>serve(req,res).catch(()=>res.writeHead(400).end()))
     .listen(port,'127.0.0.1',()=>console.log('Local preview '+origin+'/?event=monday'));
 }

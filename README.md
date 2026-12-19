@@ -11,18 +11,20 @@ Selecting a tab or opening `?event=monday` or `?event=friday` keeps that session
 
 | Session | Signup window in Jeddah | Players | Schedule |
 | --- | --- | --- | --- |
-| Monday | Sat 20:00 to Mon 15:00 | 12–18 | Training 19:30–20:40 and pickup 20:40–21:40 |
-| Friday | Wed 15:00 to Fri 15:00 | 14–24 | 5v5 from 19:00 to 22:00, subject to existing air-quality rules |
+| Monday | Sat 20:00 to Mon 15:00 | 10–20 | Training 19:30–20:40 and pickup 20:40–21:40 |
+| Friday | Wed 15:00 to Fri 15:00 | 12–24 | 5v5 or 7v7 with substitutes from 19:20 until around 21:20, subject to existing air-quality rules |
 
 Signup and cancellation stop at the cutoff. A full session still allows cancellations
 until then. Below the minimum the session is cancelled. Friday draws two teams
-at 14–23 players or four at 24. Each team fields five players and rotates substitutes.
+at 12–23 players or four at 24. With four teams, games are 5v5.
 
 Run `node tests/preview.cjs` and open <http://127.0.0.1:4173/?event=monday> for a
 local review. Both windows are open in this preview only. It runs the proxy and
 script against in-memory sheets with sample players. No live submissions, chart
 library or air-quality feed. Stop with Ctrl+C. Browser settings and saved IDs
 persist on this origin, but the preview roster resets when the server restarts.
+To review Monday results, run `node tests/preview.cjs 4175 --closed-monday`
+and open <http://127.0.0.1:4175/?event=monday>.
 
 ## Google Apps Script
 
@@ -31,9 +33,11 @@ Keep the original Friday registration sheet first. In Apps Script project settin
 set the script property `SHEET_ID` to the existing spreadsheet ID. The web app can
 run without an active sheet. Keep both spreadsheet and script timezones at
 `Asia/Riyadh` for date columns and history. Keep the weekly `autoArchive` trigger
-after the Friday game, for example Saturday 01:00–02:00. Publish an updated
-version to the existing web app deployment before releasing the website. If the
-URL changes, update `config.js`. The Apps Script source and tests are excluded
+after the Friday game, for example Saturday 01:00–02:00. For the change from 18
+to 20 Monday places, release the compatible website first. The previous frontend
+rejects a maximum of 20. Then update the existing Apps Script deployment and
+verify both status responses. If the URL changes, update `config.js`.
+The Apps Script source and tests are excluded
 from Vercel via `.vercelignore`.
 
 Monday signups create a separate `Monday` tab. Filter by `WeekKey` (event date)
@@ -42,6 +46,9 @@ one to three topic IDs. `basics` = stationary throws, `advanced` = IO and OI,
 `moving` = throwing and catching in motion, `stacks` = vertical/horizontal offense,
 `defense` = defensive fundamentals, `other` = custom drill in `Comment`,
 `any` = no preference (used alone). Only names appear on the public list.
+From the Monday cutoff until local midnight, the status endpoint also returns
+the number of active players who selected each topic for that session. Multiple
+choices count once per topic. Comments and individual choices remain private.
 Monday scores and drill choices never contribute to Friday's rankings or teams.
 On Friday, the organizer can check pending rows in `RatingReview`, correct the
 four ratings on the main sheet before the draw and mark each reviewed row

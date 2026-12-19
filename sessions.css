@@ -34,14 +34,14 @@ button,textarea,input,select{font-family:inherit}
 .trainingCard,#fridayPage .card{background:white;border-radius:18px;padding:24px;box-sizing:border-box;border:1px solid var(--line);box-shadow:none;min-width:0}
 .trainingHeading,.rosterProgress,.skillLimit{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .trainingHeading h2{font-size:22px;font-weight:700;line-height:1.25;margin:0;letter-spacing:-.025em}
-#mState{color:#775014;background:#fff3d9;padding:5px 10px;font-size:12px;font-weight:650;border-radius:20px}
-#mState[data-state=open]{color:#006047;background:#dbf4e7}
-#mState[data-state=cancelled]{color:#972e23;background:#fff1ee}
+#mState,#statusPill{color:#775014;background:#fff3d9;padding:5px 10px;font-size:12px;font-weight:650;border-radius:20px}
+#mState[data-state=open],#statusPill.ok{color:#006047;background:#dbf4e7}
+#mState[data-state=cancelled],#statusPill.bad{color:#972e23;background:#fff1ee}
 .rosterProgress{margin-top:17px;color:var(--sub);font-size:13px}
-#mCount{color:var(--ink);font-weight:650;font-size:14px}
+#mCount,#countPill{color:var(--ink);font-weight:650;font-size:14px}
 .capacity{height:6px;background:#e6eee9;border-radius:3px;margin:8px 0;overflow:hidden;position:relative}
-.capacity::after{content:"";position:absolute;left:66.6667%;top:0;bottom:0;border-left:2px solid white}
-#mFill{height:100%;width:0;background:#15927a}
+.capacity::after{content:"";position:absolute;left:var(--minimum,50%);top:0;bottom:0;border-left:2px solid white}
+.capacity>div{height:100%;width:0;background:#15927a}
 .signWindow,.skillLimit,#levelDescription,#mListNotice{font-size:13px;color:var(--sub);line-height:1.45}
 .trainingCard fieldset{margin:18px 0 0;padding:0;border:0;min-width:0}
 .trainingCard legend,.trainingCard label{font-weight:650;font-size:15px;line-height:1.4;padding:0;margin:18px 0 7px}
@@ -55,6 +55,12 @@ button,textarea,input,select{font-family:inherit}
 #levels input:checked+span{color:white;background:var(--green);border-color:var(--green)}
 #levelDescription{margin-top:8px;min-height:38px}
 #choiceCount{font-weight:700;color:var(--green)}
+#mTopicResults{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+#mTopicHeading{font-size:17px;margin:0 0 5px}
+#mTopicList{list-style:none;margin:0;padding:0}
+#mTopicList li{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;font-size:14px;line-height:1.4;margin-top:13px}
+#mTopicList strong{color:var(--green);font-variant-numeric:tabular-nums}
+#mTopicList li::after{content:"";grid-column:1/-1;height:5px;border-radius:3px;background:linear-gradient(to right,#15927a var(--share),#e6eee9 var(--share))}
 #topics{margin-top:7px}
 #topics label{display:flex;gap:11px;align-items:center;padding:10px 11px;margin:0 0 6px;font-size:14px;line-height:1.35;font-weight:500;border:1px solid var(--line);border-radius:10px;cursor:pointer}
 #topics input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--green);cursor:pointer}
@@ -80,16 +86,19 @@ button,textarea,input,select{font-family:inherit}
 #fridayPage .row{grid-template-columns:repeat(2,minmax(0,1fr))}
 #fridayPage .row>div{min-width:0}
 #fridayPage select{text-overflow:ellipsis}
-#fridayPage .bar{flex-wrap:wrap;margin:0 auto 16px;max-width:100%}
-#fridayPage .pill{font-size:13px;padding:6px 10px}
-#fridayPage .metaRight{margin:10px 0;color:var(--sub);text-align:left;font-size:13px}
+#fridayPage .trainingHeading{flex-wrap:wrap}
+.fridayStatus{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:13px}
+#timeLeftPill:empty{display:none}
 #fridayPage :is(.box,.hint){border-color:#e2ebe6}
-#fridayPage .gameLine1{font-size:15px}
-#fridayPage .gameLine2{font-size:13px}
+#fridayPage .gameLine2{font-size:13px;color:var(--sub);margin-top:8px}
 #fridayPage button.secondary{background:#29544d}
 #fridayPage #scrollHint{background:#154b42}
+@media (min-width:941px){
+  body:has(#fridayPage:not([hidden])) :is(.siteHeader,main){max-width:790px}
+}
 @media (max-width:940px){
   .siteHeader,main{max-width:700px}
+  #fridayTimes{flex-direction:column;align-items:start;gap:4px}
   .eventHero::after{width:40%;background-position:64% center;mask-image:linear-gradient(to right,transparent,#000 40%)}
   .mondayGrid{grid-template-columns:100%}
   .jumpPlays{display:block;text-align:center;font-size:14px;color:var(--green);font-weight:650;margin:14px 0;text-underline-offset:4px}
@@ -124,7 +133,7 @@ button,textarea,input,select{font-family:inherit}
   .brand{font-size:15px}
   .brand svg{width:29px}
   .trainingHeading{flex-wrap:wrap;gap:5px}
-  .rosterProgress,#mCount{font-size:12px}
+  .rosterProgress,#mCount,#countPill{font-size:12px}
   #fridayPage .row{grid-template-columns:1fr}
   .eventHero::after{width:21%}
   #levels{gap:5px}

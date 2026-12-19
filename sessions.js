@@ -90,17 +90,18 @@
   function renderFridayTime(){
     const adjusted = airQualityPolicy.mode === 'modified';
     const cancelled = airQualityPolicy.mode === 'cancelled' || isCancelledForLowPlayers(latestStatusData);
+    el('fridayFormat').hidden = cancelled || !isRegistrationEnabledByConfig();
     el('fridayTime').textContent = !isRegistrationEnabledByConfig() ? t('Registration off','暂停报名') :
       cancelled ? t('Game cancelled','比赛取消') : adjusted ? t('20:00 throws · 20:30 – 22:00 game','20:00 传盘 · 20:30 – 22:00 比赛') :
-      '19:00 – 22:00';
+      t(CFG.gameTimeText, '19:20 – 约 21:20');
   }
-  new MutationObserver(renderFridayTime).observe(gameInfoLine1, { childList:true });
+  window.renderFridayTime = renderFridayTime;
 
   function state(){
     if (!monStatus) return statusFailed ? 'unknown' : 'loading';
     if (Date.now() < Date.parse(monStatus.opensIso)) return 'early';
-    if (isAfterCutoffFromIso(monStatus.cutoffIso)) return monStatus.count < 12 ? 'cancelled' : 'closed';
-    if (monStatus.count >= 18) return 'full';
+    if (isAfterCutoffFromIso(monStatus.cutoffIso)) return monStatus.count < monStatus.min ? 'cancelled' : 'closed';
+    if (monStatus.count >= monStatus.max) return 'full';
     return monStatus.open === true ? 'open' : 'closed';
   }
   function showResult(node, data){
@@ -108,6 +109,30 @@
     if (!data) { node.textContent = ''; return; }
     node.className = data.type + 'Text';
     node.textContent = t(data.en,data.cn);
+  }
+  function renderTopicResults(afterCutoff){
+    el('trainingForm').hidden = afterCutoff;
+    el('mCancel').hidden = afterCutoff;
+    el('mTopicResults').hidden = !afterCutoff;
+    const list = el('mTopicList');
+    list.replaceChildren();
+    if (!afterCutoff) return;
+    const counts = monStatus.topicCounts;
+    if (!topics.every(([id]) => Number.isInteger(counts?.[id]) && counts[id] >= 0 && counts[id] <= monStatus.count)) {
+      el('mTopicNote').textContent = t('Results are unavailable. Refresh to try again.', '暂时无法获取统计结果，请刷新重试。');
+      return;
+    }
+    el('mTopicNote').textContent = t('Players per topic · Up to 3 choices per player', '按选择人数排序，每人最多可选 3 项。');
+    for (const [id,en,cn] of [...topics].sort((a,b) => counts[b[0]] - counts[a[0]])) {
+      const row = document.createElement('li');
+      const label = document.createElement('span');
+      const total = document.createElement('strong');
+      label.textContent = t(en,cn);
+      total.textContent = t(String(counts[id]),counts[id]+' 人');
+      row.style.setProperty('--share', (monStatus.count ? counts[id]*100/monStatus.count : 0)+'%');
+      row.append(label,total);
+      list.append(row);
+    }
   }
   function renderStatus(){
     const current = state();
@@ -123,11 +148,16 @@
     el('mState').dataset.state = current;
     el('mState').textContent = t(...states[current]);
     const count = monStatus?.count ?? '—';
-    el('mCount').textContent = t(count+' / 18 registered', '已报名 '+count+' / 18 人');
-    el('mFill').style.width = Math.min(100, (monStatus?.count || 0) * 100 / 18)+'%';
+    const min = monStatus?.min ?? 10;
+    const max = monStatus?.max ?? 20;
+    el('mCount').textContent = t(count+' / '+max+' registered', '已报名 '+count+' / '+max+' 人');
+    el('mMinimum').textContent = t(min+' needed to play', '至少 '+min+' 人成行');
+    el('mFill').parentElement.style.setProperty('--minimum', (min * 100 / max)+'%');
+    el('mFill').style.width = Math.min(100, (monStatus?.count || 0) * 100 / max)+'%';
+    renderTopicResults(isAfterCutoffFromIso(monStatus?.cutoffIso));
     const notices = {
-      cancelled: ['Fewer than 12 players signed up. Monday training and the game are cancelled.', '报名人数不足 12 人，本周一训练和比赛取消。'],
-      full: ['All 18 places are taken. If you can’t attend, please cancel before the deadline.', '18 个名额已满。如无法参加，请在截止前取消报名。'],
+      cancelled: [`Fewer than ${min} players signed up. Monday training and the game are cancelled.`, `报名人数不足 ${min} 人，本周一训练和比赛取消。`],
+      full: [`All ${max} places are taken. If you can’t attend, please cancel before the deadline.`, `${max} 个名额已满。如无法参加，请在截止前取消报名。`],
       unknown: ['Couldn’t check availability. Refresh the status to sign up.', '暂时无法查询名额，请刷新报名状态后再报名。']
     };
     el('mNotice').hidden = !notices[current];
@@ -150,7 +180,9 @@
       const data = await safeGetJson(ENDPOINT+'?action=status&event=monday',{attempts:[30000],cacheBust:true});
       if (token !== query) return;
       if (data?.ok !== true || data.event !== 'monday' || typeof data.open !== 'boolean' ||
-          !Number.isInteger(data.count) || data.count < 0 || data.max !== 18 ||
+          !Number.isInteger(data.count) || data.count < 0 ||
+          !Number.isInteger(data.min) || data.min < 1 || data.min > data.max ||
+          !Number.isInteger(data.max) || data.max > 20 ||
           !(Date.parse(data.opensIso) < Date.parse(data.cutoffIso))) throw new Error('Invalid Monday status');
       if (monStatus && monStatus.weekKey !== data.weekKey) {
         renderHero();

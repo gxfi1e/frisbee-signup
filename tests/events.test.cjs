@@ -5,8 +5,8 @@ const monday = {action:'register', event:'monday', name:'Test Player', level:'3'
 const friday = {action:'register', name:'Test Player', gender:'Male', throwing:'3', catch:'3', fitness:'3', experience:'3', preference:'Cutter', practice:'< 3 months'};
 
 for(const [event,signup,start,cutoff,min,max] of [
-  ['monday',monday,'2026-10-10T17:00:00.000Z','2026-10-12T12:00:00.000Z',12,18],
-  ['friday',friday,'2026-10-14T12:00:00.000Z','2026-10-16T12:00:00.000Z',14,24]
+  ['monday',monday,'2026-10-10T17:00:00.000Z','2026-10-12T12:00:00.000Z',10,20],
+  ['friday',friday,'2026-10-14T12:00:00.000Z','2026-10-16T12:00:00.000Z',12,24]
 ]){
   test(event+' uses Jeddah time, includes opening, excludes cutoff even on direct writes',async()=>{
     const h=setup(new Date(Date.parse(start)-1));
@@ -46,6 +46,7 @@ for(const [event,signup,start,cutoff,min,max] of [
     const st=await h.get(event);
     assert.equal(st.count,max);
     assert.equal(st.isFull,true);
+    assert.equal(st.topicCounts,undefined);
     assert.equal(st.open,false);
     assert.equal((await h.post(signup)).ok,false);
     const cancel={action:'cancel',event,name:'Player '+(max-1),regId:result.regId};
@@ -122,18 +123,48 @@ test('Monday data stay private, separate from Friday and keyed to the event week
   assert.equal(h.sheets.Archive.rows.filter(row=>row[0]==='2026-10-23').length,1);
 });
 
-test('14 players can form two Friday teams; Monday records never enter the Friday roster',async()=>{
+test('Monday publishes only active, current-week topic totals from the cutoff until midnight', async()=>{
+  const h=setup();
+  await h.post(monday);
+  await h.post({...monday,name:'Another',skills:['defense','moving','basics']});
+  await h.post({...monday,name:'Flexible',skills:['any']});
+  const cancelled=await h.post({...monday,name:'Out',skills:['advanced']});
+  await h.post({event:'monday',action:'cancel',name:'Out',regId:cancelled.regId});
+  h.setTime('2026-10-12T11:59:59Z');
+  assert.equal((await h.get('monday')).topicCounts,undefined);
+  h.setTime('2026-10-12T12:00:00Z');
+  const status=await h.get('monday');
+  assert.equal(status.count,3);
+  assert.deepEqual(status.topicCounts,{basics:1,advanced:0,moving:2,stacks:0,defense:1,other:1,any:1});
+  assert.doesNotMatch(JSON.stringify(status),/Sprint starts|Test Player|MON-|skills|level|comment/);
+  assert.deepEqual((await h.get('monday','players')).players,[{name:monday.name},{name:'Another'},{name:'Flexible'}]);
+  assert.equal((await h.get('friday')).topicCounts,undefined);
+  h.setTime('2026-10-12T21:00Z');
+  assert.equal((await h.get('monday')).topicCounts,undefined);
+  h.setTime('2026-10-19T12:00Z');
+  assert.deepEqual((await h.get('monday')).topicCounts,{basics:0,advanced:0,moving:0,stacks:0,defense:0,other:0,any:0});
+});
+
+test('11 players cannot form Friday teams',async()=>{
+  const h=setup('2026-10-14T12:00Z');
+  for(let i=0;i<11;i++) await h.post({...friday,name:'Player '+i});
+  h.setTime('2026-10-16T12:00Z');
+  assert.deepEqual(await h.get('friday','teams'),{ok:false,error:'At least 12 players are required.'});
+});
+
+test('12 players can form two Friday teams; Monday records never enter the Friday roster',async()=>{
   const h=setup();
   await h.post(monday);
   h.setTime('2026-10-14T12:00Z');
-  for(let i=0;i<14;i++) await h.post({...friday,name:'Player '+i});
+  for(let i=0;i<12;i++) await h.post({...friday,name:'Player '+i});
   h.setTime('2026-10-16T12:00Z');
   const teams=await h.get('friday','teams');
   assert.equal(teams.nTeams,2);
-  assert.equal(teams.nPlayers,14);
+  assert.equal(teams.nPlayers,12);
+  assert.ok(teams.teams.every(team=>team.players.length===6));
   assert.doesNotMatch(teams.teamsText,/Test Player/);
   h.context.autoArchive();
-  assert.equal((await h.get("friday")).count,14);
+  assert.equal((await h.get("friday")).count,12);
   assert.deepEqual(await h.get("friday","teams"),teams);
 });
 

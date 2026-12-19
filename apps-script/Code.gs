@@ -15,7 +15,8 @@ const COL = {
   score: 11      // L Score
 };
 
-const MIN_PLAYERS = 14;
+const MIN_PLAYERS = 12;
+const TOO_FEW_PLAYERS = `At least ${MIN_PLAYERS} players are required.`;
 const MAX_PLAYERS = 24;
 const TEAMS_MIN_FOR_FOUR = 24;
 const TEAM_DRAFT_RESTARTS = 12;
@@ -256,7 +257,7 @@ function registrationWindow_(event, now = new Date()) {
   const cutoff = new Date(weekKey + "T15:00:00+03:00");
   // Saturday 20:00 to Monday 15:00, Wednesday 15:00 to Friday 15:00.
   const opens = new Date(cutoff.getTime() - (monday ? 43 : 48) * 3600000);
-  return { event, weekKey, opens, cutoff, min:monday ? 12 : MIN_PLAYERS, max:monday ? 18 : MAX_PLAYERS };
+  return { event, weekKey, opens, cutoff, min:monday ? 10 : MIN_PLAYERS, max:monday ? 20 : MAX_PLAYERS };
 }
 
 function inRegistrationWindow_(window, now = new Date()) {
@@ -283,14 +284,27 @@ function isAfterCutoff(){
 }
 
 function getRegistrationStatus(event = "friday"){
-  const window = registrationWindow_(event);
-  const count = event === "monday" ? mondayRoster_(window.weekKey).length : activeCount_();
+  const now = new Date();
+  const window = registrationWindow_(event, now);
+  const roster = event === "monday" ? mondayRoster_(window.weekKey) : null;
+  const count = roster ? roster.length : activeCount_();
   const isFull = count >= window.max;
-  return {
+  const status = {
     ok:true, event, weekKey:window.weekKey, count, min:window.min, max:window.max, isFull,
     opensIso:window.opens.toISOString(), cutoffIso:window.cutoff.toISOString(),
-    open:inRegistrationWindow_(window) && !isFull
+    open:inRegistrationWindow_(window, now) && !isFull
   };
+  if (roster && now >= window.cutoff) {
+    const totals = Object.fromEntries(MONDAY_SKILLS.map(id => [id, 0]));
+    for (const player of roster) {
+      const choices = new Set(player.skills.split(",").map(id => id.trim()));
+      for (const id of choices) {
+        if (MONDAY_SKILLS.includes(id)) totals[id]++;
+      }
+    }
+    status.topicCounts = totals;
+  }
+  return status;
 }
 
 function getRegistrationStatusSafe(){ return getRegistrationStatus(); }
@@ -357,7 +371,7 @@ function mondayRoster_(weekKey, sh = signupSpreadsheet_().getSheetByName("Monday
   const roster = [];
   getSheetDataRows_(sh).forEach((row, i) => {
     if (row[7] === "Active" && weekKeyText_(row[0]) === weekKey) {
-      roster.push({ rowNumber:i + 2, name:String(row[2]), regId:row[6] });
+      roster.push({ rowNumber:i + 2, name:String(row[2]), skills:String(row[4]), regId:row[6] });
     }
   });
   return roster;
@@ -421,7 +435,7 @@ function doGet(e){
     if (action === "status") return json_(getRegistrationStatus());
     return json_({ok:false, error:"Invalid signup request."});
   } catch (err) {
-    if (err.message === "At least 14 players are required.") return json_({ok:false, error:err.message});
+    if (err.message === TOO_FEW_PLAYERS) return json_({ok:false, error:err.message});
     Logger.log(String(err));
     return json_({ok:false, error:"The registration service is temporarily unavailable. Please try again later."});
   }
@@ -614,7 +628,7 @@ function ensureTeamsGenerated_(){
     }
 
     const rows = fridayRoster_();
-    if (rows.length < MIN_PLAYERS) throw new Error("At least 14 players are required.");
+    if (rows.length < MIN_PLAYERS) throw new Error(TOO_FEW_PLAYERS);
     const rosterKey = JSON.stringify(rows.map(r => [
       r[COL.regId], r[COL.name], r[COL.gender], r[COL.throwing],
       r[COL.catch], r[COL.fitness], r[COL.experience], r[COL.pd], r[COL.pref]
@@ -700,7 +714,7 @@ function generateTeams_(inputRows){
   if (rows.length === 0) {
     return { nTeams:0, nPlayers:0, teams:[], teamsText:"No players." };
   }
-  if (rows.length < MIN_PLAYERS) throw new Error("At least 14 players are required.");
+  if (rows.length < MIN_PLAYERS) throw new Error(TOO_FEW_PLAYERS);
   if (rows.length > MAX_PLAYERS) throw new Error("Too many active players.");
 
   const seen = new Set();

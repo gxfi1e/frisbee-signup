@@ -34,8 +34,7 @@
   const phrases = {
     "Loading...": "加载中…",
     "Loading…": "加载中…",
-    "Loading game info…": "正在加载比赛信息…",
-    "Status pills (swipe)": "报名状态（可左右滑动）",
+    "Friday signup": "周五报名",
     "Checking status...": "正在查询报名状态…",
     "Status unavailable": "暂时无法获取报名状态",
     "UNKNOWN": "状态未知",
@@ -47,17 +46,8 @@
     "MODIFIED": "安排有调整",
     "NOT OPEN YET": "尚未开放",
     "Opens Wednesday at 3 PM": "周三 15:00 开放报名",
-    "Opens Wed 3 PM": "周三 15:00 开放",
-    "Registration: Wed 3:00 PM – Fri 3:00 PM · Jeddah time": "报名时间为周三 15:00 至周五 15:00（吉达时间）",
-    "5v5 with substitutes · 14–24 players": "5 对 5，含替补 · 14–24 人",
-    "Friday 7-10PM ·": "周五 19:00–22:00 ·",
-    "KAUST Stadiums 🏟": "KAUST 运动场 🏟",
-    "KAUST Stadium": "KAUST 运动场",
+    "Sign up Wed 15:00 – Fri 15:00 · Jeddah time": "报名时间为周三 15:00 至周五 15:00（吉达时间）",
     "Bring: 💧 👟 🥏 🔥": "请带好水、运动鞋和飞盘 💧 👟 🥏",
-    "Friday game cancelled ·": "周五比赛取消 ·",
-    "Cancelled due to not enough players": "报名人数不足，比赛取消",
-    "This Friday off": "本周五暂停报名",
-    "Not enough players": "人数不足",
     "Registration off": "暂停报名",
     "Game cancelled": "比赛已取消",
     "Registration unavailable": "暂时无法报名",
@@ -183,14 +173,14 @@
     "Copy failed.": "复制失败。",
     "Copy failed ❌": "复制失败 ❌",
     "Teams (auto after cutoff)": "分队（报名截止后自动生成）",
-    "Teams are drawn after Friday 3 PM. With 14–23 players we form 2 teams. At": "周五 15:00 截止报名后自动分队。14–23 人分为 2 队，满",
+    "Teams are drawn after Friday 3 PM. With": "周五 15:00 截止报名后自动分队。",
+    "players we form 2 teams. At": "人分为 2 队，满",
     "players we form 4 teams.": "人分为 4 队。",
     "Teams available after cutoff": "报名截止后可查看分队",
     "Teams will be shown after cutoff.": "报名截止后可查看分队",
     "Refresh Teams": "刷新分队结果",
     "Refreshing…": "正在刷新…",
     "Teams unavailable": "暂时无法获取分队结果",
-    "At least 14 players are required.": "至少需要 14 人才能开赛。",
     "Not generated yet": "尚未生成分队结果。",
     "This event has been archived and has no valid teams cache.": "本场比赛已归档，暂无可用的分队记录。",
     "Teams cache is corrupted": "无法读取缓存的分队记录。",
@@ -246,7 +236,7 @@
     "Decision source: no live local source available.": "暂无本地实时监测数据。",
     "Unavailable": "暂无数据",
     "PM forecast is temporarily unavailable.": "暂时无法获取颗粒物浓度预报。",
-    "Fri 7-10": "周五 19–22 时",
+    "Fri forecast": "周五预报",
     "Fri eve | PM2.5": "周五晚 | PM2.5",
     "Local now | PM2.5": "本地实测 | PM2.5",
     "| Regular": "| 照常进行",
@@ -256,9 +246,6 @@
     "Daily trend": "每日趋势",
     "PM trend": "浓度趋势",
     "Daily mean PM2.5": "PM2.5 日均浓度",
-    "Friday modified session ·": "周五活动安排有调整 ·",
-    "Throwing: 8:00-8:30 PM": "传盘训练 20:00–20:30",
-    "Game: 8:30-10:00 PM": "比赛 20:30–22:00",
     "Registration hidden automatically": "报名入口已自动关闭",
     "Live rule": "实测判定标准",
     "Forecast rule": "预报判定标准",
@@ -282,13 +269,13 @@
     const adjusted = "周五改为 20:00–20:30 练习传盘，20:30–22:00 比赛。";
     return text
       .replace(/^(\d+ \/ \d+) registered$/, "已报名 $1 人")
+      .replace(/^(\d+) needed to play$/, "至少 $1 人成行")
+      .replace(/^At least (\d+) players are required\.$/, "至少需要 $1 人才能开赛。")
       .replace(/^(\d+)h left$/, "剩余 $1 小时")
       .replace(/^(\d+)m left$/, "剩余 $1 分钟")
       .replace(/^(\d+) players$/, "$1 人")
       .replace(/^Male: (\d+|—)\s+Female: (\d+|—)$/, "男 $1 人　女 $2 人")
       .replace(/^Handler: (\d+|—)\s+Cutter: (\d+|—)$/, "控盘手 $1 人　跑位手 $2 人")
-      .replace(/^Registered players: (\d+)$/, "已报名 $1 人")
-      .replace(/^Minimum needed: (\d+)$/, "至少需要 $1 人")
       .replace(/^Registration is closed and only (\d+) players signed up. At least (\d+) players are needed, so the Friday game is cancelled\.$/, "报名已截止，共 $1 人报名，未达到 $2 人的开赛要求。周五比赛取消。")
       .replace(/^Game cancelled: only (\d+) players registered. Minimum needed is (\d+)\.$/, "共 $1 人报名，未达到 $2 人的开赛要求，比赛取消。")
       .replace(/^✅ Teams ready \((\d+) teams \/ (\d+) players\)\.$/, "✅ 分队完成，共 $1 队，$2 人。")

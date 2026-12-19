@@ -41,40 +41,6 @@
     a{color:inherit}
     code{background:#f3f3f3;padding:2px 6px;border-radius:6px}
 
-    .bar{
-      display:flex;
-      gap:6px;
-      align-items:center;
-      justify-content:center;
-      width:fit-content;
-      margin:6px auto;
-      overflow-x:auto;
-      flex-wrap:nowrap;
-      -webkit-overflow-scrolling: touch;
-    }
-    .bar::-webkit-scrollbar{display:none}
-
-    .pill{
-      display:inline-flex;
-      align-items:center;
-      padding:4px 8px;
-      border-radius:999px;
-      font-size:12px;
-      background:#eee;
-      white-space:nowrap;
-      flex:0 0 auto;
-    }
-    .pill.ok{background:#e7f7ec}
-    .pill.warn{background:#fff5dd}
-    .pill.bad{background:#fdecec}
-
-    .metaRight{
-      margin:0 0 10px;
-      color:#777;
-      font-size:12px;
-      text-align:right;
-    }
-
     .box{
       background:#fafafa;
       border:1px solid #eee;
@@ -83,12 +49,6 @@
       margin-top:10px;
     }
 
-    .gameLine1{
-      font-weight:800;
-      font-size:13px;
-      line-height:1.25;
-      margin:0 0 4px;
-    }
     .gameLine2{
       font-size:12px;
       color:#666;
@@ -812,7 +772,8 @@
         <span><b>20:40 – 21:40</b> <span data-zh="比赛">Game</span></span>
       </div>
       <div id="fridayTimes" class="sessionTimes" hidden>
-        <span id="fridayTime"></span><span data-zh="5 对 5 · 14–24 人">5v5 · 14–24 players</span>
+        <span><b id="fridayTime"></b></span>
+        <span id="fridayFormat" data-zh="5 对 5 或 7 对 7，含替补">5v5 or 7v7 with substitutes</span>
       </div>
     </div>
     <div id="mondayPage" hidden>
@@ -825,12 +786,17 @@
           </div>
           <div class="rosterProgress">
             <span id="mCount"></span>
-            <span data-zh="至少 12 人成行">12 needed to play</span>
+            <span id="mMinimum"></span>
           </div>
           <div class="capacity"><div id="mFill"></div></div>
           <div class="signWindow" data-zh="报名时间为周六 20:00 至周一 15:00（吉达时间）">Sign up Sat 20:00 – Mon 15:00 · Jeddah time</div>
           <div id="mNotice" role="status" hidden></div>
           <button id="mRetry" type="button" hidden data-zh="刷新报名状态">Refresh signup status</button>
+          <section id="mTopicResults" aria-labelledby="mTopicHeading" hidden>
+            <h3 id="mTopicHeading" data-zh="训练意向统计">Practice preferences</h3>
+            <p class="signWindow" id="mTopicNote"></p>
+            <ul id="mTopicList"></ul>
+          </section>
           <form id="trainingForm" novalidate>
             <label for="mName" data-zh="姓名">Full name</label>
             <input id="mName" name="name" autocomplete="name" maxlength="80" required>
@@ -902,11 +868,19 @@
   <div class="wrap">
     <div class="card">
 
-      <div class="bar" aria-label="Status pills (swipe)">
-        <span id="countPill" class="pill">Loading...</span>
-        <span id="statusPill" class="pill">Loading...</span>
-        <span id="timeLeftPill" class="pill">Loading...</span>
+      <div class="trainingHeading">
+        <h2>Friday signup</h2>
+        <div class="fridayStatus">
+          <span id="timeLeftPill"></span>
+          <span id="statusPill" class="pill" role="status">Loading...</span>
+        </div>
       </div>
+      <div class="rosterProgress">
+        <span id="countPill">Loading...</span>
+        <span id="fridayMinimum"></span>
+      </div>
+      <div class="capacity" id="fridayCapacity"><div id="fridayFill"></div></div>
+      <div class="signWindow">Sign up Wed 15:00 – Fri 15:00 · Jeddah time</div>
 
       <div id="aqiBox" class="box aqiCompact">
         <div class="aqiTopLine">
@@ -930,13 +904,8 @@
         </div>
       </div>
 
-      <div id="tzLine" class="metaRight"></div>
-
-      <div class="box">
-        <div class="gameLine1" id="gameInfoLine1">Loading game info…</div>
-        <div class="gameLine2" id="gameInfoLine2"></div>
-        <div id="gameNotice" class="gameNotice" hidden></div>
-      </div>
+      <div class="gameLine2" id="gameInfoLine2"></div>
+      <div id="gameNotice" class="gameNotice" hidden></div>
 
       <div id="announcementBoard" class="announcementBoard" hidden>
         <div id="announcementTitle" class="announcementTitle"></div>
@@ -1117,7 +1086,7 @@
       <div id="teamsSection">
         <div class="teamtitle">Teams (auto after cutoff)</div>
         <div class="hint" style="margin-top:6px;">
-          Teams are drawn after Friday 3 PM. With 14–23 players we form 2 teams. At <b id="fourTeamMin"></b> players we form 4 teams.
+          Teams are drawn after Friday 3 PM. With <span id="twoTeamRange"></span> players we form 2 teams. At <b id="fourTeamMin"></b> players we form 4 teams.
         </div>
         <button id="refreshTeamsBtn" type="button" class="secondary">Refresh Teams</button>
         <div id="teamsStatus" class="status"></div>
@@ -1190,7 +1159,7 @@
     const CFG = {
       endpoint: "",
       timezoneLabel: "Asia/Riyadh",
-      gameTimeText: "Friday 7-10PM",
+      gameTimeText: "19:20 – approx. 21:20",
       locationText: "KAUST Stadium",
       googleMapsLink: "#",
       teamsMinForFour: 24,
@@ -1235,7 +1204,9 @@
     const countPill = document.getElementById("countPill");
     const statusPill = document.getElementById("statusPill");
     const timeLeftPill = document.getElementById("timeLeftPill");
-    const tzLine = document.getElementById("tzLine");
+    const fridayMinimum = document.getElementById("fridayMinimum");
+    const fridayCapacity = document.getElementById("fridayCapacity");
+    const fridayFill = document.getElementById("fridayFill");
 
     const aqiModeBadge = document.getElementById("aqiModeBadge");
     const aqiSummaryInline = document.getElementById("aqiSummaryInline");
@@ -1265,12 +1236,12 @@
     const cancelName = document.getElementById("cancelName");
     const cancelId = document.getElementById("cancelId");
 
-    const gameInfoLine1 = document.getElementById("gameInfoLine1");
     const gameInfoLine2 = document.getElementById("gameInfoLine2");
     const gameNotice = document.getElementById("gameNotice");
     const announcementBoard = document.getElementById("announcementBoard");
     const announcementTitle = document.getElementById("announcementTitle");
     const announcementText = document.getElementById("announcementText");
+    const twoTeamRange = document.getElementById("twoTeamRange");
     const fourTeamMin = document.getElementById("fourTeamMin");
 
     const refreshTeamsBtn = document.getElementById("refreshTeamsBtn");
@@ -1599,14 +1570,14 @@
       return CFG.registrationEnabled !== false;
     }
 
-    function getMinimumPlayersToPlay(){
-      const n = Number(CFG.minimumPlayersToPlay);
-      return Number.isFinite(n) && n > 0 ? Math.floor(n) : 14;
+    function getMinimumPlayersToPlay(data = latestStatusData){
+      const n = Number(data?.min ?? CFG.minimumPlayersToPlay);
+      return Number.isFinite(n) && n > 0 ? Math.floor(n) : 12;
     }
 
     function isCancelledForLowPlayers(data){
       if (!data) return false;
-      return isAfterCutoffFromIso(data?.cutoffIso) && Number(data?.count) < getMinimumPlayersToPlay();
+      return isAfterCutoffFromIso(data?.cutoffIso) && Number(data?.count) < getMinimumPlayersToPlay(data);
     }
 
     function getEffectiveGameState(data = latestStatusData){
@@ -1779,8 +1750,6 @@
         blocksRegistration: false,
         noticeTone: "",
         noticeText: "",
-        gameLine1: "",
-        gameLine2: "",
         sourceKind: "",
         sourceLabel: "",
         maxPm25: NaN,
@@ -1858,8 +1827,6 @@
             noticeTone: "warn",
             noticeText:
               `Forecast PM levels from ${sourceLabel} are too dusty at 7:00 PM, but the 8:00 PM to 10:00 PM window improves enough for a delayed modified session. Friday moves to the modified plan: throwing from 8:00 PM to 8:30 PM, then a game from 8:30 PM to 10:00 PM.`,
-            gameLine1: "Friday modified session",
-            gameLine2: "Throwing practice from 8:00 PM to 8:30 PM, then a game from 8:30 PM to 10:00 PM.",
             sourceKind,
             sourceLabel,
             maxPm25,
@@ -1882,11 +1849,6 @@
             sourceKind === "current"
               ? `Outdoor play is cancelled because current local PM levels from ${sourceLabel} are too high for this season. PM2.5 is ${formatPm25(maxPm25)} and PM10 is ${formatAqiValue(maxPm10)} ug/m3, so we have to cancel the Friday game.`
               : `Outdoor play is cancelled because forecast PM levels from ${sourceLabel} are too high for this season. Peak PM2.5 is ${formatPm25(maxPm25)} and peak PM10 is ${formatAqiValue(maxPm10)} ug/m3, so we have to cancel the Friday game.`,
-          gameLine1: "Friday game cancelled",
-          gameLine2:
-            sourceKind === "current"
-              ? "Outdoor session cancelled due to current local PM conditions."
-              : "Outdoor session cancelled due to forecast PM conditions.",
           sourceKind,
           sourceLabel,
           maxPm25,
@@ -1920,8 +1882,6 @@
           noticeText: sourceKind === "current"
             ? `Current local PM levels from ${sourceLabel} are above the regular range for this season but below the cancel cap. Friday moves to the modified plan: throwing from 8:00 PM to 8:30 PM, then a shorter game from 8:30 PM to 10:00 PM.`
             : `Forecast PM levels from ${sourceLabel} are above the regular range for this season but below the cancel cap. Friday moves to the modified plan: throwing from 8:00 PM to 8:30 PM, then a shorter game from 8:30 PM to 10:00 PM.`,
-          gameLine1: "Friday modified session",
-          gameLine2: "Throwing practice from 8:00 PM to 8:30 PM, then a game from 8:30 PM to 10:00 PM.",
           sourceKind,
           sourceLabel,
           maxPm25,
@@ -2334,7 +2294,7 @@
             ? "Modified"
             : escapeHtml(band.label);
 
-      aqiModeBadge.textContent = "Fri 7-10";
+      aqiModeBadge.textContent = "Fri forecast";
       aqiToggleSummary.textContent = "Hourly PM";
       aqiSummaryInline.innerHTML =
         `Fri eve | PM2.5 <b>${formatPm25(peakPm25)}</b> | PM10 <b>${Number.isFinite(peakPm10) ? Math.round(peakPm10) : "-"}</b> | ${summaryLabel}`;
@@ -2791,8 +2751,13 @@
     function setPills(data) {
       updateSubmitButton(data);
       const hasUsableCutoff = !!data?.cutoffIso && !Number.isNaN(new Date(data.cutoffIso).getTime());
+      const max = data?.max || getConfiguredMaxPlayers();
+      const minimum = getMinimumPlayersToPlay(data);
+      fridayMinimum.textContent = `${minimum} needed to play`;
+      fridayCapacity.style.setProperty("--minimum", (minimum * 100 / max) + "%");
+      fridayFill.style.width = Math.min(100, (data?.count || 0) * 100 / max) + "%";
       if (!data || !hasUsableCutoff) {
-        countPill.textContent = `0 / ${getConfiguredMaxPlayers()} registered`;
+        countPill.textContent = "Status unavailable";
         statusPill.textContent = "UNKNOWN";
         statusPill.className = "pill";
         timeLeftPill.textContent = "";
@@ -2815,7 +2780,7 @@
       } else if (Date.now() < Date.parse(data.opensIso)) {
         statusPill.textContent = "NOT OPEN YET";
         statusPill.className = "pill";
-        timeLeftPill.textContent = "Opens Wed 3 PM";
+        timeLeftPill.textContent = "";
         return;
       } else if (isAfterCutoffFromIso(data.cutoffIso)) {
         statusPill.textContent = "CLOSED";
@@ -2834,11 +2799,8 @@
         statusPill.className = "pill bad";
       }
 
-      timeLeftPill.textContent = registrationDisabledByConfig
-        ? "This Friday off"
-        : lowPlayersCancelled
-          ? "Not enough players"
-          : timeLeftText(data.cutoffIso);
+      timeLeftPill.textContent = registrationDisabledByConfig || airQualityPolicy.blocksRegistration || isAfterCutoffFromIso(data.cutoffIso)
+        ? "" : timeLeftText(data.cutoffIso);
 
     }
 
@@ -2920,11 +2882,7 @@
         }
 
         latestStatusData = null;
-        updateSubmitButton();
-        countPill.textContent = "Status unavailable";
-        statusPill.textContent = "UNKNOWN";
-        statusPill.className = "pill";
-        timeLeftPill.textContent = "";
+        setPills(null);
         console.error("Status refresh failed:", err);
         applySignupVisibility(null);
         return null;
@@ -3028,18 +2986,16 @@
     }
 
     function renderGameInfo() {
-      const loc = `<a href="${CFG.googleMapsLink}" target="_blank" rel="noopener noreferrer">${CFG.locationText}</a>`;
+      window.renderFridayTime();
+      twoTeamRange.textContent = `${getMinimumPlayersToPlay()}–${CFG.teamsMinForFour - 1}`;
+      fourTeamMin.textContent = CFG.teamsMinForFour;
       const effective = getEffectiveGameState();
-
-      if (effective.kind === "low-players") {
-        gameInfoLine1.innerHTML = `Friday game cancelled · ${loc}`;
-        gameInfoLine2.innerHTML = `
-          <span>Registered players: ${escapeHtml(effective.count)}</span>
-          <span>Minimum needed: ${escapeHtml(effective.minimum)}</span>
-          <span>Cancelled due to not enough players</span>
-        `;
-        tzLine.textContent = `Registration: Wed 3:00 PM – Fri 3:00 PM · Jeddah time`;
-        fourTeamMin.textContent = CFG.teamsMinForFour;
+      if (effective.kind !== "air") {
+        gameInfoLine2.replaceChildren();
+        return;
+      }
+      if (airQualityPolicy.mode !== "cancelled") {
+        gameInfoLine2.textContent = "Bring: 💧 👟 🥏 🔥";
         return;
       }
 
@@ -3054,36 +3010,16 @@
         `PM10 > ${baseline.cancelCaps.pm10} ug/m3`
       ];
 
-      if (airQualityPolicy.mode === "cancelled") {
-        gameInfoLine1.innerHTML = `${airQualityPolicy.gameLine1} · ${loc}`;
-        gameInfoLine2.innerHTML = `
-          <div class="gameRuleBlock" aria-label="${escapeHtml(rulePrefix)}">
-            <span class="gameRuleLabel">${escapeHtml(rulePrefix)}:</span>
-            <span class="gameRuleChips">
-              ${cancelRuleItems.map(item => `<span class="gameRuleChip">${escapeHtml(item)}</span>`).join("")}
-            </span>
-          </div>
-          <span>Decision source: ${escapeHtml(sourceLabel)}</span>
-          <span>Registration hidden automatically</span>
-        `;
-      } else if (airQualityPolicy.mode === "modified") {
-        gameInfoLine1.innerHTML = `${airQualityPolicy.gameLine1} · ${loc}`;
-        gameInfoLine2.innerHTML = `
-          <span>Throwing: 8:00-8:30 PM</span>
-          <span>Game: 8:30-10:00 PM</span>
-          <span>Decision source: ${escapeHtml(sourceLabel)}</span>
-          <span>Bring: 💧 👟 🥏 🔥</span>
-        `;
-      } else {
-        gameInfoLine1.innerHTML = `${CFG.gameTimeText} · ${loc}`;
-        gameInfoLine2.innerHTML = `
-          <span>Bring: 💧 👟 🥏 🔥</span>
-          <span>5v5 with substitutes · 14–24 players</span>
-        `;
-      }
-
-      tzLine.textContent = `Registration: Wed 3:00 PM – Fri 3:00 PM · Jeddah time`;
-      fourTeamMin.textContent = CFG.teamsMinForFour;
+      gameInfoLine2.innerHTML = `
+        <div class="gameRuleBlock" aria-label="${escapeHtml(rulePrefix)}">
+          <span class="gameRuleLabel">${escapeHtml(rulePrefix)}:</span>
+          <span class="gameRuleChips">
+            ${cancelRuleItems.map(item => `<span class="gameRuleChip">${escapeHtml(item)}</span>`).join("")}
+          </span>
+        </div>
+        <span>Decision source: ${escapeHtml(sourceLabel)}</span>
+        <span>Registration hidden automatically</span>
+      `;
     }
 
     (function initSaved(){

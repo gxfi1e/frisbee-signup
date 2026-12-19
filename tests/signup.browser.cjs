@@ -31,8 +31,8 @@ test('signup works in a real browser without Google login', async t => {
     async function session(options={}) {
       const context = await browser.newContext({viewport:{width:390,height:844}, isMobile:true, hasTouch:true});
       const errors = [], posts = [], urls = [];
-      const status = {ok:true, event:'friday', open:true, count:4, max:24, opensIso:'2026-10-14T12:00:00Z',cutoffIso:'2026-10-16T12:00:00Z',...options.friday};
-      const monday = {ok:true, event:'monday', open:true, count:6, max:18, opensIso:'2026-10-10T17:00:00Z', cutoffIso:'2026-10-12T12:00:00Z', ...options.monday};
+      const status = {ok:true, event:'friday', open:true, count:4, min:12, max:24, opensIso:'2026-10-14T12:00:00Z',cutoffIso:'2026-10-16T12:00:00Z',...options.friday};
+      const monday = {ok:true, event:'monday', open:true, count:6, min:10, max:20, opensIso:'2026-10-10T17:00:00Z', cutoffIso:'2026-10-12T12:00:00Z', ...options.monday};
       const page = await context.newPage();
       page.setDefaultTimeout(6000);
       const time = new Date(options.time || (options.event==='monday' ? '2026-10-11T12:00Z' : '2026-10-15T12:00Z'));
@@ -280,6 +280,36 @@ test('signup works in a real browser without Google login', async t => {
       } finally {await h.context.close();}
     });
 
+    await t.test('Friday shows one game summary and a bilingual signup progress bar', async () => {
+      const h=await session({event:'friday',friday:{count:10}});
+      try {
+        const {page}=h;
+        const hero=page.locator('#fridayTimes');
+        assert.match(await hero.innerText(),/19:20 – approx\. 21:20/);
+        assert.match(await hero.innerText(),/5v5 or 7v7 with substitutes/);
+        assert.equal(await page.getByRole('link',{name:/KAUST Stadiums/}).count(),1);
+        assert.doesNotMatch(await page.locator('#fridayPage').innerText(),/5v5|7v7|7-10PM|19:20/);
+        assert.equal(await page.locator('#countPill').textContent(),'10 / 24 registered');
+        assert.equal(await page.locator('#fridayMinimum').textContent(),'12 needed to play');
+        const [fill,tick]=await page.locator('#fridayCapacity').evaluate(bar=>[
+          bar.firstElementChild.offsetWidth/bar.clientWidth,
+          parseFloat(getComputedStyle(bar,'::after').left)/bar.clientWidth
+        ]);
+        assert.ok(Math.abs(fill-10/24)<.005 && Math.abs(tick-12/24)<.005);
+        await page.locator('#language').click();
+        assert.match(await hero.innerText(),/19:20 – 约 21:20/);
+        assert.match(await hero.innerText(),/5 对 5 或 7 对 7，含替补/);
+        assert.equal(await page.locator('#fridayMinimum').textContent(),'至少 12 人成行');
+        assert.match(await page.locator('#teamsSection .hint').textContent(),/12–23 人分为 2 队，满 24 人分为 4 队/);
+        assert.match(await page.locator('#fridayPage .signWindow').innerText(),/周三 15:00 至周五 15:00/);
+        await page.evaluate(()=>{ airQualityPolicy.mode='modified'; applyAirQualityPolicy(); });
+        assert.match(await hero.innerText(),/20:00 传盘 · 20:30 – 22:00 比赛/);
+        await page.evaluate(()=>{ airQualityPolicy.mode='cancelled'; applyAirQualityPolicy(); });
+        assert.equal(await hero.innerText(),'比赛取消');
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
     await t.test('Friday language switch preserves form values and translates live status and receipt', async () => {
       const h=await session();
       try {
@@ -387,7 +417,8 @@ test('signup works in a real browser without Google login', async t => {
     await t.test('Registration windows, minimums and capacity are independent of local timezone', async () => {
       for (const [time,count,expected] of [
         ['2026-10-10T16:59Z',0,'early'],['2026-10-10T17:00Z',0,'open'],
-        ['2026-10-12T11:59Z',18,'full'],['2026-10-12T12:00Z',11,'cancelled'],['2026-10-12T12:00Z',12,'closed']
+        ['2026-10-12T11:58Z',19,'open'],['2026-10-12T11:59Z',20,'full'],
+        ['2026-10-12T12:00Z',9,'cancelled'],['2026-10-12T12:00Z',10,'closed']
       ]) {
         const h=await session({event:'monday',time,monday:{count}});
         try {
@@ -400,7 +431,7 @@ test('signup works in a real browser without Google login', async t => {
       }
       for (const [time,count,expected] of [
         ['2026-10-14T11:59Z',0,'NOT OPEN YET'],['2026-10-14T12:00Z',0,'OPEN'],
-        ['2026-10-16T11:59Z',24,'FULL'],['2026-10-16T12:00Z',13,'CANCELLED'],['2026-10-16T12:00Z',14,'CLOSED']
+        ['2026-10-16T11:59Z',24,'FULL'],['2026-10-16T12:00Z',11,'CANCELLED'],['2026-10-16T12:00Z',12,'CLOSED']
       ]) {
         const h=await session({event:'friday',time,friday:{count}});
         try {
@@ -412,8 +443,43 @@ test('signup works in a real browser without Google login', async t => {
       }
     });
 
+    await t.test('The previous backend limits remain usable during the rollout', async()=>{
+      const h=await session({event:'monday',monday:{min:12,max:18},friday:{min:14}});
+      try {
+        const {page}=h;
+        assert.equal(await page.locator('#mSubmit').isEnabled(),true);
+        assert.equal(await page.locator('#mCount').textContent(),'6 / 18 registered');
+        assert.equal(await page.locator('#mMinimum').textContent(),'12 needed to play');
+        await page.locator('#fridayTab').click();
+        await page.getByText('14 needed to play',{exact:true}).waitFor();
+        assert.equal(await page.locator('#twoTeamRange').textContent(),'14–23');
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('Monday shows bilingual topic totals only after cutoff, even below the minimum', async()=>{
+      const topicCounts={basics:1,advanced:0,moving:4,stacks:2,defense:1,other:1,any:1};
+      const h=await session({event:'monday',time:'2026-10-12T11:59Z',movingClock:true,monday:{topicCounts}});
+      try {
+        const {page}=h;
+        assert.equal(await page.locator('#mTopicResults').isVisible(),false);
+        assert.equal(await page.locator('#mCount').textContent(),'6 / 20 registered');
+        assert.equal(await page.locator('#mMinimum').textContent(),'10 needed to play');
+        await page.clock.fastForward(60000);
+        await page.locator('#mTopicResults').waitFor();
+        assert.equal(await page.locator('#trainingForm').isVisible(),false);
+        assert.equal(await page.locator('#mTopicList li').count(),7);
+        assert.match(await page.locator('#mTopicList li').first().innerText(),/Throwing and catching on the move\s*4/);
+        assert.equal(await page.locator('#mPlayers').isVisible(),true);
+        await page.locator('#language').click();
+        assert.match(await page.locator('#mTopicList li').first().innerText(),/动态传接盘\s*4/);
+        assert.match(await page.locator('#mTopicList').innerText(),/进阶传盘.*\s*0/);
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
     await t.test('Monday signup stays closed on invalid status and is still usable without storage', async () => {
-      for (const monday of [{event:'friday'},{opensIso:'bad date'},{count:-1},{cutoffIso:'bad date'},{open:'false'}]) {
+      for (const monday of [{event:'friday'},{opensIso:'bad date'},{count:-1},{min:0},{min:21},{max:0},{max:21},{cutoffIso:'bad date'},{open:'false'}]) {
         const h=await session({event:'monday',monday});
         try {
           assert.equal(await h.page.locator('#mSubmit').isDisabled(),true);
