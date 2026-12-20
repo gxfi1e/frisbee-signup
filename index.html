@@ -734,6 +734,7 @@
   </style>
   <link rel="stylesheet" href="./sessions.css">
   <link rel="stylesheet" href="./tactics.css">
+  <link rel="stylesheet" href="./practice.css">
 </head>
 
 <body>
@@ -792,6 +793,10 @@
           <div class="signWindow" data-zh="报名时间为周六 20:00 至周一 15:00（吉达时间）">Sign up Sat 20:00 – Mon 15:00 · Jeddah time</div>
           <div id="mNotice" role="status" hidden></div>
           <button id="mRetry" type="button" hidden data-zh="刷新报名状态">Refresh signup status</button>
+          <section id="weeklyFocus" aria-labelledby="focusHeading" hidden>
+            <header><h3 id="focusHeading"></h3><span id="focusCount"></span></header>
+            <div id="focusDrills"></div>
+          </section>
           <section id="mTopicResults" aria-labelledby="mTopicHeading" hidden>
             <h3 id="mTopicHeading" data-zh="训练意向统计">Practice preferences</h3>
             <p class="signWindow" id="mTopicNote"></p>
@@ -4140,9 +4145,31 @@
       });
     })();
   </script>
+  <dialog id="practiceDialog" aria-labelledby="practiceHeading">
+    <header>
+      <h2 id="practiceHeading"></h2>
+      <button type="button" id="practiceClose" autofocus></button>
+    </header>
+    <select id="practiceCase"></select>
+    <p id="practiceCue"></p>
+    <div id="practicePanels"></div>
+    <div id="practiceKey"></div>
+    <div class="practiceControls">
+      <button type="button" id="practiceToggle"></button>
+      <input type="range" id="practiceTime" min="0" max="100" value="0">
+      <select id="practiceSpeed">
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="1.5">1.5×</option>
+        <option value="2">2×</option>
+      </select>
+    </div>
+    <div class="practiceDrill"><strong id="practiceTry"></strong><p id="practiceDrill"></p></div>
+  </dialog>
   <script src="./friday-language.js"></script>
   <script src="./team-plays.js"></script>
   <script src="./tactics.js"></script>
+  <script src="./practice.js"></script>
   <script src="./sessions.js"></script>
 </body>
 </html>

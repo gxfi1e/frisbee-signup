@@ -106,6 +106,32 @@
 #tactics dl{font-size:14px;line-height:1.5;margin:0}
 #tactics dt{font-weight:700;margin-top:12px}
 #tactics dd{color:#45615f;margin:2px 0 0}
+#tactics .courseMenu,#tactics .lessonHeader{display:flex;gap:6px;align-items:center;margin-bottom:12px}
+#tactics .courseMenu{font-size:14px;color:#164d43;background:#edf6f0;border-radius:12px;padding:6px 6px 6px 14px}
+#tactics .courseMenu strong,#tactics .lessonHeader>div{flex:1}
+#tactics .courseMenu button,#tactics #lessonExit{padding:6px 10px;background:white;color:#006958;border-color:#c8ded4;font-size:13px}
+#tactics .courseMenu button span{font-size:19px;line-height:1}
+#tactics .lessonHeader>div{min-width:0}
+#tactics .lessonHeader h2{display:block;margin:0;border:0;color:#006958;font-size:13px;font-weight:650}
+#tactics #lessonPicker{width:auto;max-width:100%;padding:4px 5px 4px 0;min-height:40px;margin:0 -3px;border:0;color:#132e30;font-size:19px;font-weight:700;letter-spacing:-.02em}
+#tactics .lessonQuiz,#tactics #lessonDrill,#tactics .lessonWhy{line-height:1.5;font-size:15px}
+#tactics .lessonQuiz{display:grid;gap:8px}
+#tactics #lessonQuestion{margin:2px 0 4px;font-size:16px;font-weight:650;color:#132e30}
+#tactics .lessonQuiz button{min-height:48px;justify-content:flex-start;text-align:left;line-height:1.4;gap:10px;padding:9px 12px;border-color:#c8ded4;color:#164d43}
+#tactics .lessonQuiz button span{display:grid;place-items:center;background:#edf6f0;color:#006958;border-radius:50%;height:25px;flex:0 0 25px;font-size:13px}
+#tactics .lessonQuiz button[aria-describedby]{border-color:#c58429;background:#fffbf3}
+#tactics #lessonHint{background:#fff5dc;color:#704913;padding:10px 12px;border-radius:10px;font-size:14px}
+#tactics .lessonWhy{margin:12px 0;padding:0 0 0 12px;border-left:3px solid #18836e}
+#tactics .lessonWhy strong,#tactics #lessonDrill strong{color:#006958}
+#tactics #lessonDrill{margin-top:18px;padding-top:14px;border-top:1px solid #dce6e1}
+#tactics #lessonDrill p{margin:4px 0 12px}
+#tactics #lessonNext{background:#006958;color:#fff;min-height:44px;width:100%}
+#tactics #lessonNext:hover{background:#005347}
+@container (max-width:410px) {
+  #tactics .courseMenu{font-size:13px;padding:5px 5px 5px 10px;line-height:1.2}
+  #tactics .courseMenu button{padding:5px 6px;font-size:12px;gap:4px}
+  #tactics #lessonPicker{font-size:16px}
+}
 @media(max-width:680px){
   #tactics{padding:16px}
   #tactics .playField{width:calc(100% + 20px);margin-inline:-10px;border-radius:11px}

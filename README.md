@@ -50,6 +50,13 @@ From the Monday cutoff until local midnight, the status endpoint also returns
 the number of active players who selected each topic for that session. Multiple
 choices count once per topic. Comments and individual choices remain private.
 Monday scores and drill choices never contribute to Friday's rankings or teams.
+
+The Monday playbook offers synchronized before-and-after drills in a separate
+viewer. Open **Mistakes & corrections** to compare the two routes. After the
+cutoff, **Weekly focus** links the most requested specific topics to the same
+viewer. Ties are included. No preference and custom comments remain in the
+survey totals only. With no positive topic votes, no focus is shown. Closing
+the viewer returns to the previous play or guided lesson.
 On Friday, the organizer can check pending rows in `RatingReview`, correct the
 four ratings on the main sheet before the draw and mark each reviewed row
 `Reviewed`. Corrections remain manual. The existing `Archive` tab is preserved.

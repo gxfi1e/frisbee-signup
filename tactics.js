@@ -90,7 +90,7 @@
   const defenseTerms = [
     forceTerm,
     ['Mark / Force','封盘 / 逼盘方向','The black bar is the marker. Facing upfield, a right-handed thrower has the right side open on a forehand force and the left on a backhand force.', '黑色斜板代表封盘人。以右手持盘、面朝得分区为例，逼正手时右侧开放，逼反手时左侧开放。'],
-    ['Man-to-man / Person defense','人盯人防守','Match the number and letter on the attacker. In this drill, stay on the open side of your player to deny the easy pass.', '深蓝色防守人与进攻人按相同字母和编号对位。这组练习中，防守人守在对手的开放侧，封住容易接到的传盘。'],
+    ['Man-to-man / Person defense','人盯人防守','Match your label. Guard cutters on their open side. When defending a reset, stay between your player and the thrower in this drill.', '深蓝色防守人按字母和编号对位。这组练习中，防跑位手时守住他的开放侧，防回传接应时站在他与持盘人之间。'],
     ['Block / Break throw','封阻 / 破防传盘','A block stops the pass before it reaches the cutter. A break throw gets past the marker to a teammate on the protected side.', '封阻是在接盘前把盘拦下。破防传盘是绕过封盘人，把盘送到破防侧的队友手中。'],
     ['Poach','协防抢断','A defender reads the throw and leaves their usual space to block a pass intended for another receiver.', '防守人预判传盘，暂时离开本来的防区，抢入传盘线路协防。'],
     ['Cup','杯阵','The marker and two cup defenders (C) move together to restrict forward throws. Only the marker stays close to the thrower.', '封盘人和另外两名杯阵队员（C）一起移动，限制向前传盘。只有封盘人贴近持盘人。'],
@@ -98,7 +98,7 @@
   ];
   const terms = [
     forceTerm,
-    ['V-cut / Clear','V 字切入 / 清空','Sell the first direction, plant firmly, then explode along a straight line. If the throw is off, clear the lane. After a catch, stop, reset the disc and fill the empty lane.', '先向一个方向加速，蹬地急转后沿直线摆脱。没有机会就及时让出通道。接盘后停稳，回传再补到空位。'],
+    ['V-cut / Clear','V 字切入 / 清空','Sell the first direction, plant firmly, then explode along a straight line. If the throw is off, clear the lane. On a catch, stop and look upfield. If the next pass is covered, reset and then fill the open space.', '先向一个方向加速，蹬地急转后沿直线摆脱。没有机会就及时让出通道。接盘后停稳，先看前场。向前的线路被封时，回传再补到空位。'],
     ['Active pair / Diamond','跑位搭档 / 菱形跑位','The active pair attacks opposite spaces. One cutter comes under while the other goes deep. If neither gets the disc, finish the diamond to clear the lane.', '轮到配合的两名跑位手沿菱形的两边跑动，一人回切，另一人深切。两人都没接到盘时，继续跑完菱形，让出通道。'],
     ['Marker / Force / Open side', '盯盘防守人 / 逼盘方向 / 开放侧', 'The marker guards the thrower and takes away one side. The force directs throws toward the open side. For a right-handed thrower facing upfield, force forehand leaves the right side open. Force backhand leaves the left open.', '黑色斜板代表防守持盘人的队员。防守人封住一侧，引导持盘人从另一侧（开放侧）出盘。图中按右手持盘、面向进攻方向示范。逼正手时右侧开放，逼反手时左侧开放。'],
     ['Forehand / Backhand', '正手 / 反手', 'A forehand flicks off the fingertips on the throwing side. A backhand starts across the body and releases as the arm unfolds.', '正手在投掷手一侧用手指拨盘发力，反手从身体另一侧引盘，向外挥臂出盘。'],
@@ -111,6 +111,110 @@
     ['Inside-out (IO) / Outside-in (OI)', '内弧盘 / 外弧盘', 'An IO travels from the inside out. An OI curves from the outside back in. Either can be a forehand or backhand.', '内弧盘由内向外飞，外弧盘从外侧弯回内侧。正手、反手都可以投出这两种弧线。'],
     ['Huck', '长传', 'A long throw into open space downfield.', '传向前场纵深空当的远距离传盘。'],
     ['Flow / Isolation', '流动补位 / 拉开单打', 'Keep the offense moving by filling a vacated space, or clear a lane for a single cutter.', '流动补位是队友离开后有人及时接替。拉开单打是其他人带走防守，为一人腾出切入路线。']
+  ];
+
+  // Pause at the end of a setup step. Reveal only the part that answers the read.
+  const courses = [
+    {name:['Beginner','入门'], lessons:[
+      {
+        play:5, pause:0, focus:'C', title:['V-cut','V 字回切'],
+        question:['You took three hard steps deep. The open side is free underneath. How do you get back to the disc?',
+          '你已经向深区冲了三步，开放侧的短传空间空着。怎么回来接盘？'],
+        answers:[['Loop back in a wide arc','绕大弧线回来'],['Plant and cut back sharply','蹬地变向，直线回切']], correct:1,
+        hint:['A wide turn gives your defender time to follow. How could you change direction faster?',
+          '绕大弯会给防守人跟上的时间。怎样能更快地改变方向？'],
+        why:['A sharp turn creates separation. Run through the catch so the defender can’t step in front.',
+          '急转能拉开距离。迎着盘跑到接稳为止，别停下来等盘。'],
+        drill:['In pairs, mark a turning point with a cone. Take three strides deep, plant and catch on the move. Swap after three catches.',
+          '两人一组，用标志碟设一个变向点。先冲三步，再蹬地回切，跑动中接盘。接稳三次后换位。']
+      },
+      {
+        play:3, pause:0, focus:'S', title:['Short reset','短传接应'],
+        question:['You’re the smaller red dot. Your defender cuts off the upline. The space behind the thrower is free. Where do you go?',
+          '你是小红点。防守人封住了前插路线，持盘人身后没人。你往哪跑？'],
+        answers:[['Cut behind the thrower','变向到持盘人身后'],['Keep going up the line','继续沿边线前插']], correct:0,
+        hint:['The defender already owns that lane. Find a short pass the thrower can see.',
+          '防守人已经抢占了这条线。找个持盘人看得见、能短传的位置。'],
+        why:['Show your hands early. A short reset gives the next thrower time to look upfield.',
+          '提前亮手示意。接到短回传后，你就有时间重新观察前场。'],
+        drill:['Use a thrower, a reset and a defender. The defender takes away the upline or the reset. Take the free lane. Rotate after each rep.',
+          '三人一组，持盘、接应、防守各一人。防守任选封前插或封回传，接应者读防守跑空位。每次轮换。']
+      },
+      {
+        play:8, option:1, pause:0, through:2, focus:'C3', title:['Clear the lane','竖排清空'],
+        question:['You’re C3. H1 holds the disc and C2 is ready to cut. How do you give C2 a clear lane?',
+          '你是 C3。H1 没有出盘，C2 已经准备启动。你怎么给 C2 让路？'],
+        answers:[['Wait in the lane for a pass','留在通道里等盘'],['Clear to the front of the stack','回到靠近 H1 的队头']], correct:1,
+        hint:['If you stay, your defender stays too. Look at the space C2 needs to run into.',
+          '你留下，防守人也会留下。看看 C2 接下来需要哪块空间。'],
+        why:['Clear as hard as you cut. As you leave the lane, C2 can attack it without bringing two defenders together.',
+          '清空和切入一样要快。你一让出通道，C2 就能启动，避免两名防守人挤在一起。'],
+        drill:['One thrower and three cutters. The thrower looks off the first cut. The next cutter starts as the lane clears. Aim for three reps with no overlap.',
+          '一人持盘，三人竖排。第一人回切时持盘人示意不传，通道一空第二人就启动。连做三轮，两人不抢同一条线。']
+      },
+      {
+        play:10, pause:1, focus:'DC3', title:['Mark and force','封盘与逼盘'],
+        question:['You’re the blue C3. The marker covers the break side. Which space do you protect as red C3 cuts under?',
+          '你是蓝色 C3。封盘人负责破防侧，红色 C3 正在回切。你重点守哪里？'],
+        answers:[['The open side, ahead of C3','C3 身前的开放侧'],['The break side, behind C3','C3 身后的破防侧']], correct:0,
+        hint:['The black bar already covers one side. Which pass is easiest for H1?',
+          '黑色斜板已经封住一侧。现在 H1 最容易往哪传？'],
+        why:['The marker and the downfield defender split the work. Hold the open shoulder and play the disc only if the path is clear.',
+          '封盘人和场上防守人分工。你守住对手靠开放侧的肩位，有安全空间再抢盘。'],
+        drill:['Play 2v2. Call the force before the cut. Switch sides after three reps. Count every time the thrower has to look away, even without a block.',
+          '两攻两防。先喊清逼盘方向，每三次换边。只要逼得持盘人放弃这条线就记一次，不必拍到盘。']
+      }
+    ]},
+    {name:['Intermediate','进阶'], lessons:[
+      {
+        play:4, option:1, pause:1, focus:'C', title:['Upline covered','前插被封'],
+        question:['The reset handler went upline. The thrower faked and pivoted away. As the cutter in the middle, where can you help?',
+          '副控盘手已经前插，持盘人假传后转向另一侧。你是中间的跑位手，应该去哪接应？'],
+        answers:[['Cut to the vacated reset spot','斜切到副控盘手原位'],['Follow the upline cut','跟着副控盘手前插']], correct:0,
+        hint:['Two cuts up the same line bring both defenders. Which space just opened behind the first cut?',
+          '同一路线会带来两名防守人。第一人前插后，哪里刚刚空出来了？'],
+        why:['Read the pivot. Arrive on the move as the thrower turns to you, with no extra turn before the catch.',
+          '看到持盘人换侧就启动。沿斜线直接迎盘，接盘前不用再拐弯。'],
+        drill:['Use two handlers, a cutter and one defender on the reset. Alternate between an open and a covered upline. Check that only one receiver attacks each lane.',
+          '两名控盘手、一名跑位手和一名防接应的队员。交替放开或封住前插，观察每条通道是否始终只有一人切入。']
+      },
+      {
+        play:9, option:1, pause:1, through:4, focus:'C3', title:['Switch pairs','横排换组'],
+        question:['C3 came under and C2 went deep. Both are covered. Before H2 swings across, what should the pair do?',
+          'C3 回切、C2 深切，两人都没摆脱。H2 准备转边，这一对先做什么？'],
+        answers:[['Reverse along the same lanes','沿原路折返再切一次'],['Finish the diamond and swap lanes','跑完菱形，交换通道']], correct:1,
+        hint:['A return along the same line can crowd the next pass. Look at the two empty corners of the diamond.',
+          '原路折返会挤占下一传的空间。看看菱形还空着的两个角。'],
+        why:['C2 fills the wing. C3 comes back to the middle and pairs with C1 as the disc swings across.',
+          'C2 补到边路。C3 回到中间，盘转移到另一侧时，和 C1 搭档启动。'],
+        drill:['Set up 5v0. Hold the first pass to the cutters, then swing. Freeze on the catch and ask the next two cutters to call each other’s names.',
+          '五人无防守演练。第一组跑位时先不传，等他们清空再转边。转边接稳时喊停，下一对互喊名字确认搭档。']
+      },
+      {
+        play:10, option:1, size:7, pause:2, focus:'C4', title:['After a break','破防后衔接'],
+        question:['C1 just caught the break throw. You’re red C4. If your defender follows your first step under and the deep lane opens, what next?',
+          'C1 刚接到破防盘。你是红色 C4。如果你假装回切，防守人跟上来，身后有了空当，下一步怎么跑？'],
+        answers:[['Keep coming toward C1','继续回切靠近 C1'],['Turn and sprint straight deep','转身直线下底']], correct:1,
+        hint:['The defender is moving toward the disc. Which space will take longer for them to reach?',
+          '防守人正朝飞盘移动。他要转身才能追回哪块空间？'],
+        why:['Time the change of direction with C1’s catch. C1 looks deep immediately and throws only if the lane stays open.',
+          '配合 C1 接盘的时机变向。C1 接稳立刻看深区，传盘线仍然安全才出长传。'],
+        drill:['Use three attackers and a defender on the last cutter. Vary the defender’s depth. Reward a safe short pass just as much as a completion deep.',
+          '三攻一防，防守人盯最后一名跑位手，交替守短或守深。安全短传和长传接稳同样得分。']
+      },
+      {
+        play:11, pause:2, focus:'DM', title:['Sideline trap','边线夹击'],
+        question:['H3 is trapped near the sideline and looks through the cup at C2. You’re M, the middle defender. What do you protect?',
+          'H3 被困在边线，想穿过杯阵找 C2。你是中路防守人 M，应该重点保护哪里？'],
+        answers:[['The passing lane to C2','通往 C2 的传盘线'],['The sideline beside the marker','封盘人旁边的边线']], correct:0,
+        hint:['The cup already pressures H3. Who covers the space behind those three defenders?',
+          '杯阵已经在给 H3 施压。谁来守住这三人身后的空当？'],
+        why:['Stay behind the cup. Read the release and close the lane to C2 while the deep defender stays deep.',
+          '留在杯阵身后，读出盘方向再封住 C2 的接盘线，让深区防守人继续守深。'],
+        drill:['Play 4v4 in a narrow channel. Defend with a cup of three and one middle. After each swing, freeze and check who covers the gap behind the cup.',
+          '缩窄场地打四对四。防守用三人杯阵加一名中路。每次转边后定格，检查谁在保护杯阵身后的缺口。']
+      }
+    ]}
   ];
 
   const icons = {
@@ -164,7 +268,7 @@
     const [hx,hy] = play.start.H || play.start.H1;
     const breakSide = force ? t('BREAK SIDE →','破防侧 →') : t('← BREAK SIDE','← 破防侧');
     const openSide = force ? t('← OPEN SIDE','← 开放侧') : t('OPEN SIDE →','开放侧 →');
-    return `<svg class="playField" viewBox="0 0 500 ${height}" role="img" aria-label="${t(...play.name)}" aria-describedby="playMessage">
+    return `<svg class="playField" viewBox="0 0 500 ${height}" role="img" aria-label="${t(...play.name)}" aria-describedby="${guide && !guide.solved?'lessonQuestion':'playMessage'}">
       <defs>
         <pattern id="fieldGrass" width="100" height="100" patternUnits="userSpaceOnUse">
           <rect width="100" height="50" fill="#fff" fill-opacity=".035"/>
@@ -360,6 +464,7 @@
     const paths = {...positions};
     pieces = [];
     for (let i=0; i<steps.length; i++) {
+      if (guide && !guide.solved && i>step) break;
       if (pivot && i===release) paths.disc = [fieldX(hx-19),hy];
       for (const [id,[targetX,y,controlX,cy]] of Object.entries(steps[i][2])) {
         const x = fieldX(direction && (id==='C1' || id==='C2') ? 500-targetX : targetX);
@@ -434,20 +539,23 @@
     return false;
   }
   function animate(now) {
+    if (practiceDialog.open) return;
     elapsed += last ? Math.min(now-last,100)*speed : 0;
     last = now;
     if(elapsed >= duration) {
-      if (singleStep) return seek(step);
+      if (singleStep || (guide && step===steps.length-1)) return seek(step);
       elapsed -= duration;
       if (advanceStep()) return;
       drawStep();
     } else drawMotion();
     frame = requestAnimationFrame(animate);
   }
+  const practiceDialog=document.getElementById('practiceDialog');
+  practiceDialog.addEventListener('close',syncPlayback);
   function syncPlayback() {
     cancelAnimationFrame(frame);
     last = 0;
-    if (visible && running) frame = requestAnimationFrame(animate);
+    if (visible && running && !practiceDialog.open) frame = requestAnimationFrame(animate);
     const label = running ? t('Pause','暂停') : t('Play','播放');
     const toggle = find('#playToggle');
     toggle.innerHTML = icon(running ? 'pause':'play')+`<span>${label}</span>`;
@@ -471,6 +579,91 @@
   }
   const buttons = (items, attr, current, offset=0) => items.map((name,i) =>
     `<button type="button" data-${attr}="${i+offset}" aria-pressed="${i+offset===current}">${t(...name)}</button>`).join('');
+  // Free play keeps its own place while the player works through a course.
+  let guide;
+  function startLesson(index) {
+    guide.index=index;
+    guide.lesson=guide.course.lessons[index];
+    guide.retry=guide.solved=false;
+    const lesson=guide.lesson;
+    selected=lesson.play;
+    option=lesson.option || 0;
+    size=lesson.size || 5;
+    if (selected===11) {
+      scenario='middle';
+      zoneAuto=false;
+    }
+    step=lesson.pause;
+    elapsed=duration;
+    running=singleStep=false;
+    render();
+    focusLesson('#lessonQuestion');
+  }
+
+  function focusLesson(selector) {
+    find(selector).focus({preventScroll:true});
+    root.scrollIntoView({block:'start'});
+  }
+
+  function exitCourse() {
+    const {course,previous}=guide;
+    ({selected,option,step,elapsed,size,force,speed,running,singleStep,scenario,zoneAuto}=previous);
+    guide=null;
+    render();
+    focusLesson('[data-course="'+courses.indexOf(course)+'"]');
+  }
+
+  function answerLesson(index) {
+    if (index!==guide.lesson.correct) {
+      guide.retry=true;
+      find('#lessonHint').hidden=false;
+      find('[data-answer="'+index+'"]').setAttribute('aria-describedby','lessonHint');
+      return;
+    }
+    guide.solved=true;
+    step=guide.lesson.pause+1;
+    elapsed=0;
+    running=!reduceMotion.matches;
+    render();
+    focusLesson('#lessonWhy');
+  }
+
+  function lessonHeader() {
+    const {course,index}=guide;
+    const players=team?.zone?7:size;
+    return `<div class="lessonHeader">
+      <div>
+        <h2 id="playHeading">${t(...course.name)} · ${index+1} / ${course.lessons.length}${team?' · '+players+'v'+players:''}</h2>
+        <select id="lessonPicker" aria-label="${t('Choose a situation','选择跟练场景')}">
+          ${course.lessons.map((item,i)=>`<option value="${i}" ${i===index?'selected':''}>${t(...item.title)}</option>`).join('')}
+        </select>
+      </div>
+      <button type="button" id="lessonExit">${t('Exit','退出跟练')}</button>
+    </div>`;
+  }
+
+  function lessonPanel() {
+    const {lesson,retry}=guide;
+    if (guide.solved) return `<div class="lessonWhy" id="lessonWhy" tabindex="-1">
+      <strong>${t('Good read.','判断正确。')}</strong> ${t(...lesson.why)}
+    </div>`;
+    return `<div class="lessonQuiz" role="group" aria-labelledby="lessonQuestion">
+      <p id="lessonQuestion" tabindex="-1">${t(...lesson.question)}</p>
+      ${lesson.answers.map((answer,i)=>`<button type="button" data-answer="${i}" ${retry && i!==lesson.correct?'aria-describedby="lessonHint"':''}>
+        <span aria-hidden="true">${i?'B':'A'}</span>${t(...answer)}</button>`).join('')}
+      <div id="lessonHint" role="status" ${retry?'':'hidden'}>${t(...lesson.hint)}</div>
+    </div>`;
+  }
+
+  function lessonFinish() {
+    const last=guide.index===guide.course.lessons.length-1;
+    return `<div id="lessonDrill">
+      <strong>${t('Try it on the field','场上练法')}</strong>
+      <p>${t(...guide.lesson.drill)}</p>
+      <button type="button" id="lessonNext">${last?t('Back to playbook','返回战术板'):t('Next read →','下一题 →')}</button>
+    </div>`;
+  }
+
   function render() {
     const openTerms = find('details')?.open;
     const defense = selected>=10, group = groupIndex(), first = [0,4,7,8,10][group];
@@ -480,6 +673,7 @@
     const playButtons = buttons(plays.slice(first,[4,7,8,10,12][group]).map(p=>p.name),'play',selected,first);
     const format = size===5 ? t('2 handlers · 3 cutters','2 名控盘手 · 3 名跑位手') : t('3 handlers · 4 cutters','3 名控盘手 · 4 名跑位手');
     steps = play.chances ? [...play.steps,...play.chances[option]] : play.steps;
+    if (guide?.lesson.through!=null) steps=steps.slice(0,guide.lesson.through+1);
     const firstChance = t('First chance','第一机会'), second = t('Second chance','第二机会');
     const scores = play.directions && option===0;
     const chances = play.chances?.map((route,i)=>hand(i===0 || route.at(-1)[3]==='return'));
@@ -499,7 +693,15 @@
       </select>
       <button id="zoneAuto" type="button" aria-pressed="${zoneAuto}" title="${t('Play all seven scenarios in random order','随机播放全部七个案例')}">${t('Shuffle','随机轮播')}</button>
     </div>` : '';
-    root.innerHTML = `
+    const navigation = guide ? lessonHeader() : `
+      <div class="courseMenu">
+        <strong>${t('Guided practice','战术跟练')}</strong>
+        ${courses.map((c,i)=>`<button type="button" data-course="${i}">${t(...c.name)} <span aria-hidden="true">›</span></button>`).join('')}
+      </div>
+      <button type="button" id="compareCuts" aria-haspopup="dialog">
+        <span aria-hidden="true">↔</span>${t('Mistakes & corrections','常见错误对比')}
+        <span aria-hidden="true">›</span>
+      </button>
       <h2 id="playHeading">${buttons([['Offensive playbook','进攻战术板'],['Defensive playbook','防守战术板']],'board',Number(defense))}</h2>
       <div class="playGroups" role="group" aria-label="${t('Play type','战术类别')}">${defense ? playButtons : buttons(groups,'group',group)}</div>
       ${!defense ? `<div class="playList" role="group" aria-label="${t('Play','战术')}">${playButtons}</div>` : ''}
@@ -515,6 +717,10 @@
         <div role="group" aria-label="${second}"><span>${second}</span>${buttons(chances.slice(1),'choice',option,1)}</div>
       </div>` : ''}
       ${scores ? `<div class="playOption playScores" role="group" aria-label="${t('Scoring pass','得分传盘')}">${buttons([0,1,2].map(i=>hand(scorePass(i).right).map(label=>(i+1)+' · '+label)),'receiver',receiver)}</div>` : ''}
+    `;
+    const asking=guide && !guide.solved;
+    root.innerHTML = `
+      ${navigation}
       <div class="playForce" role="group" aria-label="${t('Force direction','逼盘方向')}">${buttons(forceSides,'force',force)}</div>
       ${field(play)}
       <div class="playKey${force?' mirrored':''}">
@@ -523,12 +729,14 @@
         ${play.start.C || play.start.C1 ? `<span><i class="receiver"></i>${team ? t('C · Cutter','C · 跑位手') : t('Cutter','跑位手')}</span>` : ''}
         ${defense ? `<span><i class="defender"></i>${t('Defender','防守人')}</span>` : ''}
         <span><i class="marker"></i>${t('Marker','封盘人')}</span>
-        ${team ? `<span><i class="highlight"></i>${t('Active','重点队员')}</span>` : ''}
+        ${asking || team ? `<span><i class="highlight"></i>${asking?t('You','你'):t('Active','重点队员')}</span>` : ''}
         <span><i class="disc"></i>${t('Disc','飞盘')}</span>
         ${team ? `<span><i class="plant"></i>${t('Plant','蹬地变向')}</span>` : ''}
         <span class="routes"><span><i class="run"></i>${t('Run','跑动')}</span><span><i class="pass"></i>${t('Throw','传盘')}</span></span>
       </div>
       ${team?.zone ? `<div class="zoneKey">${t('C · Cup　 W · Wing　 M · Middle　 D · Deep','C · 杯阵　 W · 侧翼　 M · 中路　 D · 深区')}</div>` : ''}
+      ${guide?lessonPanel():''}
+      <div ${asking?'hidden':''}>
       <div class="playCue"><div class="playStep"><strong></strong><span>${t('Tap a bar to play one step','点下方进度条，分步播放')}</span></div>${steps.map((s,i)=>`<p>${cue(s,i)}</p>`).join('')}</div>
       <div class="playProgress">${steps.map((_,i)=>`<button type="button" data-step="${i}" title="${t('Play one step','单步播放')} · ${stepText(i)}" aria-label="${t('Play','播放')} ${stepText(i)}"></button>`).join('')}</div>
       <div class="playControls">
@@ -540,16 +748,26 @@
           ${[0.5,0.75,1,1.5,2].map(value=>`<option value="${value}" ${value===speed?'selected':''}>${value}×</option>`).join('')}
         </select>
       </div>
+      </div>
+      ${guide?.solved?lessonFinish():''}
       <details ${openTerms?'open':''}>
         <summary>${defense ? t('Defensive terms','防守术语') : t('Offensive terms','进攻术语')}</summary>
         <dl>${(defense ? defenseTerms : terms).map(([key,label,en,cn])=>`<dt>${zh?label+' · ':''}${key}</dt><dd>${t(en,cn)}</dd>`).join('')}</dl>
       </details>`;
     drawStep();
+    if (asking) {
+      // Mark the player making the decision, without showing the next route.
+      root.querySelectorAll('.focusRing').forEach(r=>r.setAttribute('opacity',0));
+      find('#player'+guide.lesson.focus).insertAdjacentHTML('afterbegin',
+        '<circle class="lessonFocus" r="20" fill="none" stroke="#ffdb70" stroke-width="3"/>');
+    }
     syncPlayback();
   }
 
   root.addEventListener('change',e => {
-    if (e.target.id==='zoneCase') {
+    if (e.target.id==='lessonPicker') {
+      startLesson(Number(e.target.value));
+    } else if (e.target.id==='zoneCase') {
       scenario=e.target.value;
       zoneAuto=singleStep=false;
       queue=[];
@@ -562,7 +780,18 @@
     const button=e.target.closest('button');
     if (!button) return;
     const {board,size:count,group,play,choice,direction:side,step:index,receiver:target} = button.dataset;
-    if (button.id==='zoneAuto') {
+    if (button.dataset.course!=null) {
+      guide={
+        course:courses[Number(button.dataset.course)],
+        previous:{selected,option,step,elapsed,size,force,speed,running,singleStep,scenario,zoneAuto}
+      };
+      startLesson(0);
+    } else if (button.id==='lessonExit') exitCourse();
+    else if (button.id==='lessonNext') {
+      if (guide.index+1===guide.course.lessons.length) exitCourse();
+      else startLesson(guide.index+1);
+    } else if (button.dataset.answer!=null) answerLesson(Number(button.dataset.answer));
+    else if (button.id==='zoneAuto') {
       zoneAuto=!zoneAuto;
       button.setAttribute('aria-pressed',String(zoneAuto));
     } else if (button.dataset.force!=null) {

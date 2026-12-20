@@ -25,7 +25,7 @@ window.teamPlay = function teamPlay(id, size, second, scenario='swing') {
       const shift = {[tail]:[235,260],[receiver]:plant};
       for (let i=1; i<back-1; i++) shift['C'+i] = line['C'+(i+1)];
       steps.push({
-        cue:[`${tail} clears to the front. The stack advances as ${receiver} drives deep.`,`${tail} 立即让出通道，回到队头。竖排向前推进，${receiver} 同时直线下底。`],
+        cue:[`${tail} clears to the front, closest to H1. As the stack moves up, ${receiver} heads deep.`,`${tail} 让出通道，回到靠近 H1 的队头。竖排整体前移，${receiver} 向深区启动。`],
         active:[tail,receiver],moves:shift
       },{
         cue:[`${receiver} plants and cuts back into the open lane. Catch in stride.`,`${receiver} 蹬地急转，沿刚腾出的通道回切，迎盘接住。`],
@@ -72,8 +72,8 @@ window.teamPlay = function teamPlay(id, size, second, scenario='swing') {
                          : {[near]:[mid,y+height],[far]:[mid,y-height]};
       const cue=finish
         ? [`${near} cuts under first. ${far} fakes under, plants and cuts straight deep.`,`${near} 先回切。${far} 假装短切，蹬地急转，沿直线加速下底。`]
-        : [`${near} plants and cuts under. ${far} cuts deep. ${catchUnder?'Lead '+near+' for the catch.':'Neither is open. Hold the disc.'}`,
-           `${near} 先蹬地急转回切，${far} 随后反向深切。${catchUnder?'传到 '+near+' 身前接盘。':'两人都被跟住，暂不出盘。'}`];
+        : [`${near}, closer to the open side, cuts under first. ${far} goes deep a beat later. ${catchUnder?'Lead '+near+' for the catch.':'Neither is open. Hold the disc.'}`,
+           `靠开放侧的 ${near} 先回切，${far} 晚半拍向深区跑。${catchUnder?'传到 '+near+' 身前接盘。':'两人都被跟住，暂不出盘。'}`];
       steps.push({
         cue,active,guide,moves,delay:{[far]:.13},
         via:{[near]:[right,y-32],[far]:[finish?mid-32:left,y+26]},
@@ -197,8 +197,8 @@ window.teamPlay = function teamPlay(id, size, second, scenario='swing') {
         '封盘人封住破防侧，两名杯阵队友收紧中路，逼持盘人向开放侧边线出盘。'],
       moves:{DP:[316,300],DC:[267,289],DM:[251,174],DD:[270,65]},focus:'cup'
     },{
-      cue:['H1 throws outside the cup to H3. All three cup defenders slide together. The near wing closes the line.',
-        'H1 沿杯阵外侧传给边线的 H3。三名杯阵队员同步横移，近侧翼收住边线。'],
+      cue:['As H1 swings to H3, the cup slides across. The near wing (W) takes away the next pass up the sideline.',
+        'H1 转边给 H3 时，三名杯阵队员同步横移。近侧翼（W）封住 H3 沿边线向前的下一传。'],
       moves:{H3:[434,344],DP:[449,271],DC:[397,270],DL:[152,167],DM:[288,161],DR:[423,218],DD:[272,69],
         C1:[104,119],C2:[224,208],C3:[324,116],C4:[441,166]},
       pass:['H3',342,389,-17,0],focus:'mid'

@@ -110,7 +110,39 @@
     node.className = data.type + 'Text';
     node.textContent = t(data.en,data.cn);
   }
+  const focusTopics={
+    basics:['Alternate flat forehands and backhands to a stationary partner.','两人定点，交替练习正反手平盘。'],
+    advanced:['Bend a forehand around either side of a cone using IO and OI.','用正手 IO 和 OI 从标志碟两侧绕过，传到同一目标。'],
+    moving:['Plant on the V-cut and catch the pass in stride.','练习 V 字急转回切，在跑动中迎盘接稳。'],
+    stacks:['Work in pairs. One cuts under as the other goes deep.','两名跑位手错开启动，一人回切，一人深切。'],
+    defense:['Agree on the force and protect the open side together.','先喊清逼盘方向，再配合封盘人守住开放侧。']
+  };
+  function renderFocus(counts) {
+    const section=el('weeklyFocus');
+    // "Any" is exclusive. Neither it nor a private comment identifies a drill.
+    if (topics.some(([id])=>id!=='any' && counts[id]>monStatus.count-counts.any)) return;
+    const options=topics.filter(([id])=>focusTopics[id]);
+    const high=Math.max(...options.map(([id])=>counts[id]));
+    const leaders=options.filter(([id])=>counts[id]===high);
+    if (!high) return;
+    const heading=el('focusHeading');
+    heading.textContent=t('Weekly focus','本周训练重点');
+    el('focusCount').textContent=leaders.length>1
+      ? t('Tied · '+high+' votes each','并列第一 · 各 '+high+' 人')
+      : t(high+' of '+monStatus.count+' players',monStatus.count+' 人中有 '+high+' 人选择');
+    const list=el('focusDrills');
+    // Keep the launching button in place during the periodic status refresh.
+    const clips=leaders.map(([id,en,cn])=>
+      `<div>
+        <strong>${t(en,cn)}</strong>
+        <p>${t(...focusTopics[id])}</p>
+        <button type="button" data-focus="${id}" aria-haspopup="dialog" aria-label="${t('Watch drill · '+en,'观看动画 · '+cn)}">${t('Watch drill','观看动画')} <span aria-hidden="true">↗</span></button>
+      </div>`).join('');
+    if (list.innerHTML!==clips) list.innerHTML=clips;
+    section.hidden=false;
+  }
   function renderTopicResults(afterCutoff){
+    el('weeklyFocus').hidden=true;
     el('trainingForm').hidden = afterCutoff;
     el('mCancel').hidden = afterCutoff;
     el('mTopicResults').hidden = !afterCutoff;
@@ -122,6 +154,8 @@
       el('mTopicNote').textContent = t('Results are unavailable. Refresh to try again.', '暂时无法获取统计结果，请刷新重试。');
       return;
     }
+    // On Monday the public counts cover only the hours from 15:00 to midnight.
+    if (Date.now()<Date.parse(monStatus.cutoffIso)+9*3600000) renderFocus(counts);
     el('mTopicNote').textContent = t('Players per topic · Up to 3 choices per player', '按选择人数排序，每人最多可选 3 项。');
     for (const [id,en,cn] of [...topics].sort((a,b) => counts[b[0]] - counts[a[0]])) {
       const row = document.createElement('li');

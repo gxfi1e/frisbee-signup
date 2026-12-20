@@ -1,0 +1,48 @@
+/* Monday practice clips. The recommendation stays in the survey column. */
+#weeklyFocus{margin-top:18px;padding:16px;border-radius:14px;background:#edf6f0;color:#153e38}
+#weeklyFocus header,#practiceDialog header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#focusHeading{font-size:17px;margin:0;color:#006958}
+#focusCount{font-size:13px;color:#285f54;font-weight:600}
+#focusDrills>div{margin-top:12px;border-top:1px solid #cbdfd4;padding-top:12px;font-size:15px;line-height:1.45}
+#focusDrills p{margin-top:4px;font-size:14px}
+#weeklyFocus button{display:inline-flex;align-items:center;gap:8px;font-size:14px;min-height:40px;padding:8px 12px;margin-top:10px;width:auto}
+#tactics .courseMenu{margin-bottom:0;border-radius:12px 12px 0 0}
+#tactics #compareCuts{width:100%;justify-content:flex-start;gap:9px;padding:6px 14px;margin-bottom:12px;border-radius:0 0 12px 12px;border-top:1px solid #d3e7da;background:#edf6f0;color:#005e50;font-size:14px}
+#tactics #compareCuts span{font-size:19px;line-height:1}
+#tactics #compareCuts span:last-child{margin-left:auto}
+#tactics #compareCuts:hover{background:#dcf0e6}
+
+html:has(#practiceDialog[open]){overflow:hidden}
+#practiceDialog{padding:22px;box-sizing:border-box;width:min(704px,100% - 24px);max-width:none;max-height:94vh;max-height:94dvh;border:0;border-radius:20px;color:var(--ink);overscroll-behavior:contain;box-shadow:0 16px 64px #072f2945}
+#practiceDialog::backdrop{background:#052925a6}
+#practiceDialog h2{margin:0;font-size:21px;line-height:1.25;letter-spacing:-.02em}
+#practiceDialog button,#practiceDialog select{padding:8px 12px;margin:0;border-radius:10px;background:#fff;border:1px solid #c8ded4;color:#164d43;min-height:42px;line-height:1.25;font-size:16px;font-weight:600}
+#practiceDialog button{font-size:14px;cursor:pointer;width:auto}
+#practiceDialog button:hover{background:#e0f0e9}
+#practiceDialog #practiceCase{margin-top:12px;width:100%;color:#064d43}
+#practiceCue{margin:12px 0;font-size:15px;line-height:1.4}
+#practicePanels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#practicePanels figure{display:flex;flex-direction:column;gap:8px;margin:0}
+#practicePanels strong{font-size:15px;color:#006958}
+#practicePanels .mistake strong{color:#a33522}
+#practicePanels svg{display:block;width:100%;border-radius:12px;font-family:inherit}
+#practicePanels figcaption{font-size:14px;line-height:1.45}
+#practiceKey{color:var(--sub);font-size:13px;margin-top:10px;text-align:center}
+.practiceControls{display:flex;align-items:center;gap:14px;margin:12px 0}
+#practiceDialog #practiceToggle{min-width:84px;background:#006958;color:white;border-color:#006958}
+#practiceDialog #practiceToggle:hover{background:#005347}
+#practiceDialog #practiceSpeed{width:auto;padding-inline:6px}
+#practiceTime{cursor:pointer;flex:1;min-width:0;height:40px;margin:0;padding:0;border:none;accent-color:#006958}
+.practiceDrill{font-size:14px;line-height:1.45;padding:12px 14px;border-radius:12px;background:#edf6f0}
+#practiceTry{display:block;color:#006958;margin-bottom:3px}
+@media(max-width:520px){
+  #practiceDialog{padding:14px;width:calc(100% - 14px);border-radius:15px}
+  #practiceDialog h2{font-size:18px}
+  #practicePanels,.practiceControls{gap:8px}
+  #practicePanels svg{border-radius:8px}
+  #practicePanels strong,#practiceCue{font-size:14px}
+  #practiceKey{font-size:12px}
+  #practicePanels figcaption{font-size:13px}
+  #practiceDialog #practiceToggle{min-width:72px;padding:6px}
+  #weeklyFocus{padding:12px}
+}

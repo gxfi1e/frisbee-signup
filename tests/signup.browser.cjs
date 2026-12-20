@@ -916,6 +916,203 @@ test('signup works in a real browser without Google login', async t => {
       } finally {await h.context.close();}
     });
 
+    await t.test('Monday courses support retries, bilingual feedback and returning to the original play on mobile', async()=>{
+      const h=await session({event:'monday',movingClock:true});
+      try {
+        const {page}=h, board=page.locator('#tactics');
+        await page.setViewportSize({width:320,height:720});
+        await page.emulateMedia({reducedMotion:'no-preference'});
+        const click=selector=>board.locator(selector).click();
+        const fits=()=>board.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth+1);
+        const state=()=>board.evaluate(el=>({
+          selected:[...el.querySelectorAll('[aria-pressed=true]')].map(b=>({...b.dataset})),
+          step:el.querySelector('[aria-current=step]').dataset.step,
+          disc:el.querySelector('#playerdisc').getAttribute('transform'),
+          speed:el.querySelector('.playControls select').value
+        }));
+        await click('#playRestart');
+        await click('[data-play="1"]');
+        await click('[data-choice="2"]');
+        await board.locator('.playControls select').selectOption('1.5');
+        await click('#playNext');
+        const original=await state();
+        for (const [course,answers] of [[1,0,1,0],[0,1,1,0]].entries()) {
+          await click('[data-course="'+course+'"]');
+          for (const [index,correct] of answers.entries()) {
+            const question=board.locator('#lessonQuestion');
+            assert.match(await question.innerText(),/[a-z]/i);
+            assert.equal(await board.locator('[data-play]:visible,#playToggle:visible,#lessonDrill:visible').count(),0);
+            await click('[data-answer="'+(1-correct)+'"]');
+            assert.ok(await board.locator('#lessonHint').isVisible());
+            assert.equal(await board.locator('#lessonDrill').isVisible(),false);
+            if (index===1) {
+              await page.locator('#language').click();
+              assert.match(await question.innerText(),/[\u4e00-\u9fff]/);
+              await click('[data-force="1"]');
+              assert.ok(await board.locator('[data-force="1"][aria-pressed=true]').isVisible());
+              assert.ok(await fits());
+            }
+            await click('[data-answer="'+correct+'"]');
+            assert.ok(await board.locator('#lessonDrill').isVisible());
+            assert.ok(await fits());
+            if (course===0 && index===0) {
+              const toggle=board.locator('#playToggle');
+              assert.equal(await toggle.getAttribute('aria-label'),'Pause');
+              await page.clock.runFor(5000);
+              assert.equal(await toggle.getAttribute('aria-label'),'Play');
+              assert.equal(await board.locator('[data-step]').last().getAttribute('aria-current'),'step');
+            }
+            if (index===1) {
+              await page.locator('#language').click();
+              assert.ok(await board.locator('#lessonDrill').isVisible());
+            }
+            await click('#lessonNext');
+          }
+          assert.equal(await board.locator('#lessonQuestion').isVisible(),false);
+          assert.deepEqual(await state(),original);
+        }
+        assert.deepEqual(h.posts,[]);
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('Reduced motion keeps the drill paused until manual playback and allows an early exit', async()=>{
+      const h=await session({event:'monday'});
+      try {
+        const {page}=h, toggle=page.locator('#playToggle');
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await page.locator('[data-group="3"]').click();
+        await page.locator('#playNext').click();
+        await page.locator('[data-course="0"]').click();
+        const picker=page.locator('#lessonPicker');
+        await picker.selectOption('2');
+        assert.ok(await page.locator('#playerC3 .lessonFocus').isVisible());
+        await page.locator('[data-answer="0"]').click();
+        await picker.selectOption('0');
+        assert.ok(await page.locator('#playerC .lessonFocus').isVisible());
+        assert.equal(await page.locator('#lessonHint').isVisible(),false);
+        await page.locator('[data-answer="1"]').click();
+        assert.equal(await toggle.getAttribute('aria-label'),'Play');
+        await toggle.click();
+        assert.equal(await toggle.getAttribute('aria-label'),'Pause');
+        await page.locator('#lessonExit').click();
+        assert.ok(await page.locator('[data-play="8"][aria-pressed=true]').isVisible());
+        assert.ok(await page.locator('[data-step="1"][aria-current=step]').isVisible());
+        assert.equal(await toggle.getAttribute('aria-label'),'Play');
+        assert.deepEqual(h.posts,[]);
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('Monday comparison drills scrub independently and return to the paused play', async()=>{
+      const h=await session({event:'monday',movingClock:true});
+      try {
+        const {page}=h, dialog=page.locator('#practiceDialog');
+        await page.setViewportSize({width:320,height:720});
+        await page.emulateMedia({reducedMotion:'reduce'});
+        const state=()=>page.locator('#tactics').evaluate(el=>({
+          active:[...el.querySelectorAll('[aria-pressed=true]')].map(b=>({...b.dataset})),
+          step:el.querySelector('[aria-current=step]').dataset.step,
+          speed:el.querySelector('.playControls select').value,
+          disc:el.querySelector('#playerdisc').getAttribute('transform'),
+          playback:el.querySelector('#playToggle').getAttribute('aria-label')
+        }));
+        await page.locator('#playRestart').click();
+        await page.locator('[data-play="1"]').click();
+        await page.locator('[data-choice="2"]').click();
+        await page.locator('[data-force="1"]').click();
+        await page.locator('.playControls select').selectOption('1.5');
+        await page.locator('#playNext').click();
+        const original=await state();
+        await page.locator('#tactics #compareCuts').click();
+        assert.ok(await dialog.evaluate(el=>el.matches('dialog:modal')));
+        const time=dialog.locator('#practiceTime'), toggle=dialog.locator('#practiceToggle');
+        assert.deepEqual(await time.evaluate(el=>[el.type,el.min,el.max]),['range','0','100']);
+        const diagrams=()=>dialog.locator('svg:visible').evaluateAll(nodes=>
+          nodes.filter(el=>el.getBoundingClientRect().width>70).map(el=>el.innerHTML));
+        const scenes=new Set();
+        for (const name of ['banana','crowd','reset','clear']) {
+          await dialog.locator('#practiceCase').selectOption(name);
+          await time.fill('40');
+          const pair=await diagrams();
+          assert.equal(pair.length,2,name);
+          assert.notEqual(pair[0],pair[1],name);
+          scenes.add(pair.join());
+          assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().width<=innerWidth));
+        }
+        assert.equal(scenes.size,4);
+        const paused=await diagrams();
+        await toggle.click();
+        await page.clock.runFor(800);
+        assert.ok(Number(await time.inputValue())>40);
+        assert.notDeepEqual(await diagrams(),paused);
+        await toggle.click();
+        const stopped=await time.inputValue();
+        await page.clock.runFor(500);
+        assert.equal(await time.inputValue(),stopped);
+        await toggle.click();
+        await time.fill('20');
+        await page.clock.runFor(500);
+        assert.equal(await time.inputValue(),'20');
+        const early=await diagrams();
+        await time.fill('100');
+        await time.fill('20');
+        assert.deepEqual(await diagrams(),early);
+        await dialog.locator('#practiceClose').click();
+        assert.equal(await dialog.isVisible(),false);
+        assert.deepEqual(await state(),original);
+        // A moving play should resume from the same pose, even after Escape.
+        await page.locator('#playRestart').click();
+        await page.locator('#playToggle').click();
+        await page.locator('#compareCuts').click();
+        const runner=page.locator('#tactics #playerS');
+        const during=await runner.getAttribute('transform');
+        await page.clock.runFor(800);
+        assert.equal(await runner.getAttribute('transform'),during);
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({state:'hidden'});
+        // Native dialog close is dispatched by the browser, outside the mocked clock.
+        await page.waitForFunction(before=>document.querySelector('#playerS').getAttribute('transform')!==before,during);
+        assert.deepEqual(h.posts,[]);
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('Monday recommends all top actionable topics only after cutoff and links each to a drill', async()=>{
+      const drills={basics:'basics',advanced:'advanced',moving:'banana',stacks:'crowd',defense:'defense'};
+      const counts={basics:0,advanced:0,moving:0,stacks:0,defense:0,other:6,any:6};
+      for (const [votes,winners] of [
+        [{moving:3,stacks:3,defense:3,advanced:2},['moving','stacks','defense']],
+        [{basics:3,advanced:3,moving:2},['basics','advanced']],
+        [{},[]], [{moving:4,basics:13},[]]
+      ]) {
+        const h=await session({event:'monday',time:'2026-10-12T11:59Z',movingClock:true,
+          monday:{count:12,topicCounts:{...counts,...votes}}});
+        try {
+          const {page}=h, focus=page.locator('#weeklyFocus');
+          await page.setViewportSize({width:320,height:720});
+          assert.equal(await focus.isVisible(),false);
+          await page.clock.fastForward(60000);
+          await page.locator('#mTopicResults').waitFor();
+          assert.equal(await focus.isVisible(),!!winners.length);
+          if (winners.length) {
+            await page.locator('#language').click();
+            assert.match(await focus.innerText(),/[\u4e00-\u9fff]/);
+            assert.ok(await focus.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            const topics=await focus.locator('[data-focus]').evaluateAll(nodes=>nodes.map(n=>n.dataset.focus).sort());
+            assert.deepEqual(topics,[...winners].sort());
+            for (const topic of winners) {
+              await focus.locator('[data-focus="'+topic+'"]').click();
+              assert.equal(await page.locator('#practiceDialog:modal #practiceCase').inputValue(),drills[topic]);
+              await page.locator('#practiceClose').click();
+            }
+          }
+          assert.deepEqual(h.posts,[]);
+          assert.deepEqual(h.errors,[]);
+        } finally {await h.context.close();}
+      }
+    });
+
     await t.test('malformed saved profiles do not break startup or set invalid options', async () => {
       const h=await session();
       try {
