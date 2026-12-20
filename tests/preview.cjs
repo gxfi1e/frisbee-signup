@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {setup} = require('./sheets-fixture.cjs');
 const types = {'.js':'text/javascript', '.css':'text/css', '.html':'text/html', '.svg':'image/svg+xml'};
-const files = ['index.html','config.js','friday-language.js','tactics.js','sessions.js','tactics.css','sessions.css','flight.svg'];
+const files = ['index.html','config.js','friday-language.js','tactics.js','team-plays.js','sessions.js','tactics.css','sessions.css','flight.svg'];
 const events = {
   monday:setup('2026-10-11T10:00Z'),
   friday:setup('2026-10-15T10:00Z')

@@ -1,6 +1,6 @@
 (() => {
   const root = document.getElementById('tactics');
-  const groups = [['Handlers', '控盘手配合'], ['Cutters', '跑位手配合'], ['End zone', '得分区战术']];
+  const groups = [['Handlers', '控盘手配合'], ['Cutters', '跑位手配合'], ['End zone', '得分区战术'], ['Stacks','排阵进攻']];
   const handlers = {H:[360,268], S:[164,268]};
   const vStart = {H:[360,296], C:[250,139]};
   const upline = [
@@ -72,7 +72,7 @@
     {name:['V → Deep', 'V 字回切 → 深切'], start:vStart, steps:[vSetup],
       chances:[[vPass], [
         fakeUnder,
-        ['Turn straight back deep. The thrower fakes on the break side, pivots back and sends an OI huck ahead.', '跑位手直接转身下底。主控盘手在封堵侧做假动作，再转回开放侧，用 OI 长传到队友身前。', {C:[423,60],disc:[438,44,475,172]}, 'return']
+        ['Turn straight back deep. The thrower fakes on the break side, pivots back and sends an OI huck ahead.', '跑位手直接转身下底。主控盘手在破防侧做假动作，再转回开放侧，用 OI 长传到队友身前。', {C:[390,60],disc:[398,44,475,172]}, 'return']
       ]]},
     {name:['Isolation', '拉开单打'], goal:209, start:{...handlers,C1:[250,160],C2:[250,106],C3:[250,52]},
       directions:[['← Left','← 向左'],['Right →','向右 →']],
@@ -80,9 +80,26 @@
       get steps() {
         if (option===0) return scoreSteps(receiver);
         return [...clears,...(option===1 ? swing : dump)];
-      }}
+      }},
+    {name:['Vertical stack','竖排进攻'],choices:[['First under','首次回切'],['Next under','轮转后回切']]},
+    {name:['Horizontal stack','横排进攻'],choices:[['First pair','第一对接盘'],['Switch pairs','转边换组']]},
+    {name:['Mark and Force Manman','封盘与逼盘 · 人盯人'],choices:[['Open-side block','开放侧封阻'],['Break throw','破防传盘']]},
+    {name:['Zone defense','区域防守']}
+  ];
+  const forceTerm=['Open side / Break side', '开放侧 / 破防侧', 'The mark steers the thrower toward the open side. A throw to the side the marker protects is a break throw.', '封盘人引导持盘人出盘的一侧叫开放侧。封盘人试图封住的另一侧叫破防侧，传到这一侧的盘叫破防盘。'];
+  const defenseTerms = [
+    forceTerm,
+    ['Mark / Force','封盘 / 逼盘方向','The black bar is the marker. Facing upfield, a right-handed thrower has the right side open on a forehand force and the left on a backhand force.', '黑色斜板代表封盘人。以右手持盘、面朝得分区为例，逼正手时右侧开放，逼反手时左侧开放。'],
+    ['Man-to-man / Person defense','人盯人防守','Match the number and letter on the attacker. In this drill, stay on the open side of your player to deny the easy pass.', '深蓝色防守人与进攻人按相同字母和编号对位。这组练习中，防守人守在对手的开放侧，封住容易接到的传盘。'],
+    ['Block / Break throw','封阻 / 破防传盘','A block stops the pass before it reaches the cutter. A break throw gets past the marker to a teammate on the protected side.', '封阻是在接盘前把盘拦下。破防传盘是绕过封盘人，把盘送到破防侧的队友手中。'],
+    ['Poach','协防抢断','A defender reads the throw and leaves their usual space to block a pass intended for another receiver.', '防守人预判传盘，暂时离开本来的防区，抢入传盘线路协防。'],
+    ['Cup','杯阵','The marker and two cup defenders (C) move together to restrict forward throws. Only the marker stays close to the thrower.', '封盘人和另外两名杯阵队员（C）一起移动，限制向前传盘。只有封盘人贴近持盘人。'],
+    ['Wings / Middle / Deep','两翼 / 中路 / 深区','Two wings (W) and a middle (M) cover gaps behind the cup. The deep (D) protects against long throws.', '两翼（W）和中路（M）协同保护杯阵身后的空当，深区防守人（D）防长传。']
   ];
   const terms = [
+    forceTerm,
+    ['V-cut / Clear','V 字切入 / 清空','Sell the first direction, plant firmly, then explode along a straight line. If the throw is off, clear the lane. After a catch, stop, reset the disc and fill the empty lane.', '先向一个方向加速，蹬地急转后沿直线摆脱。没有机会就及时让出通道。接盘后停稳，回传再补到空位。'],
+    ['Active pair / Diamond','跑位搭档 / 菱形跑位','The active pair attacks opposite spaces. One cutter comes under while the other goes deep. If neither gets the disc, finish the diamond to clear the lane.', '轮到配合的两名跑位手沿菱形的两边跑动，一人回切，另一人深切。两人都没接到盘时，继续跑完菱形，让出通道。'],
     ['Marker / Force / Open side', '盯盘防守人 / 逼盘方向 / 开放侧', 'The marker guards the thrower and takes away one side. The force directs throws toward the open side. For a right-handed thrower facing upfield, force forehand leaves the right side open. Force backhand leaves the left open.', '黑色斜板代表防守持盘人的队员。防守人封住一侧，引导持盘人从另一侧（开放侧）出盘。图中按右手持盘、面向进攻方向示范。逼正手时右侧开放，逼反手时左侧开放。'],
     ['Forehand / Backhand', '正手 / 反手', 'A forehand flicks off the fingertips on the throwing side. A backhand starts across the body and releases as the arm unfolds.', '正手在投掷手一侧用手指拨盘发力，反手从身体另一侧引盘，向外挥臂出盘。'],
     ['Handler', '控盘手', 'Organizes the offense and offers a safe reset when a teammate holds the disc.', '组织进攻，在队友持盘时提供稳定的回传选择。'],
@@ -109,9 +126,30 @@
   let elapsed = 0, last = 0, frame = 0, visible = false;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let running = !reduceMotion.matches, singleStep = false;
-  let steps, pieces;
+  let steps, pieces, team, size=5;
+  const zoneCases={
+    swing:['Break swing out','破防转边出界'],
+    dump:['Missed dump','短回传失误'],
+    deep3:['Deep block · C3','深区封阻 · C3'],
+    deep1:['Deep block · C1','深区封阻 · C1'],
+    middle:['Middle poach · C2','中路协防 · C2'],
+    wing:['Wing poach · C4','侧翼协防 · C4'],
+    break:['Cup broken · Goal','打穿杯阵得分']
+  };
+  let scenario, zoneAuto=true, queue=[];
+  function nextCase() {
+    if (!queue.length) {
+      queue=Object.keys(zoneCases);
+      for(let i=queue.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [queue[i],queue[j]]=[queue[j],queue[i]];
+      }
+      if (queue.at(-1)===scenario) queue.unshift(queue.pop());
+    }
+    scenario=queue.pop();
+  }
   const t = (en, cn) => zh ? cn : en;
-  const groupIndex = () => selected < 4 ? 0 : selected < 7 ? 1 : 2;
+  const groupIndex = () => selected < 4 ? 0 : selected < 7 ? 1 : selected < 8 ? 2 : selected < 10 ? 3 : 4;
   const stepText = i => t(`Step ${i+1} of ${steps.length}`, `第 ${i+1} 步，共 ${steps.length} 步`);
   const duration = 3600;
   let force = 0, receiver = 2;
@@ -122,26 +160,28 @@
 
   function field(play) {
     const goal = play.goal || 72;
-    const [hx,hy] = play.start.H;
+    const height = team ? 410 : 350;
+    const [hx,hy] = play.start.H || play.start.H1;
+    const breakSide = force ? t('BREAK SIDE →','破防侧 →') : t('← BREAK SIDE','← 破防侧');
     const openSide = force ? t('← OPEN SIDE','← 开放侧') : t('OPEN SIDE →','开放侧 →');
-    return `<svg class="playField" viewBox="0 0 500 350" role="img" aria-label="${t(...play.name)}" aria-describedby="playMessage">
+    return `<svg class="playField" viewBox="0 0 500 ${height}" role="img" aria-label="${t(...play.name)}" aria-describedby="playMessage">
       <defs>
         <pattern id="fieldGrass" width="100" height="100" patternUnits="userSpaceOnUse">
           <rect width="100" height="50" fill="#fff" fill-opacity=".035"/>
         </pattern>
         ${Object.entries(colors).map(([type,color]) => `<marker id="${type}Tip" viewBox="0 0 12 12" markerWidth="5" markerHeight="5" refX="10" refY="6" orient="auto"><path fill="${color}" d="M0 0L12 6 0 12 3 6Z"/></marker>`).join('')}
       </defs>
-      <path d="M0 0H500V350H0Z" fill="url(#fieldGrass)"/>
+      <path d="M0 0H500V${height}H0Z" fill="url(#fieldGrass)"/>
       <rect x="20" width="460" height="${goal}" fill="#72bd8e" opacity=".33"/>
-      <path d="M20 0V350M480 0V350M20 ${goal}H480" stroke="white" stroke-width="2" opacity=".8"/>
+      <path d="M20 0V${height}M480 0V${height}M20 ${goal}H480" stroke="white" stroke-width="2" opacity=".8"/>
       <path d="M20 ${goal+65}h12m-12 65h12m-12 65h12M480 ${goal+65}h-12m12 65h-12m12 65h-12" stroke="white" stroke-width="2" opacity=".65"/>
       <path d="M16 ${goal}h8m452 0h8" stroke="#ffc06a" stroke-linecap="round" stroke-width="7"/>
       <g fill="#e1f3e9" font-size="16" font-weight="600" letter-spacing="1">
-        <text x="${fieldX(37)}" y="26" text-anchor="${force?'end':'start'}">${t('END ZONE','得分区')}</text>
-        <text x="250" y="26" text-anchor="middle">${t('ATTACK ↑','进攻方向 ↑')}</text>
+        <text x="${fieldX(37)}" y="26" text-anchor="${force?'end':'start'}" fill="#ffd2c9">${breakSide}</text>
+        <text x="250" y="26" text-anchor="middle">${t('END ZONE ↑','得分区 ↑')}</text>
         <text x="${fieldX(463)}" y="26" text-anchor="${force?'start':'end'}" fill="#ffdf96">${openSide}</text>
       </g>
-      <g id="playRoutes"></g>
+      ${team ? teamPieces(play) : `<g id="playRoutes"></g>
       <rect id="playMarker" x="-21" y="-5" width="42" height="10" rx="1" transform="translate(${fieldX(hx-24)} ${hy-39}) rotate(${force?34:-34})" fill="#101415" stroke="#fff" stroke-width="2"/>
       ${Object.keys(play.start).map(id => {
         const cutter = id.startsWith('C');
@@ -151,8 +191,9 @@
           ${cutter ? '<circle r="12.5" fill="none" stroke="#ff5454" stroke-width="4.5"/>' : ''}
           ${id.length===2 ? `<text text-anchor="middle" fill="white" font-size="17" y="6" font-weight="700">${id[1]}</text>` : ''}
         </g>`;
-      }).join('')}
+      }).join('')}`}
       <circle id="playerdisc" r="8" stroke="white" stroke-width="2.5" fill="#1372ff"/>
+      ${team ? '<g id="playOutcome" opacity="0"></g>' : ''}
     </svg>`;
   }
 
@@ -161,7 +202,153 @@
   function move(id,x,y) {
     find('#player'+id).setAttribute('transform',`translate(${x} ${y})`);
   }
-  function drawStep() {
+  function teamPieces(play) {
+    const players = Object.keys(play.start).map(id=>{
+      const defender = id.startsWith('D');
+      const cutter = id.startsWith('C');
+      const label = !defender ? id : play.zone
+        ? ({DC:'C',DP:'C',DL:'W',DM:'M',DR:'W',DD:'D'})[id] : id.slice(1);
+      return `<g id="player${id}">
+        <circle class="focusRing" r="20" stroke="#ffdb70" stroke-width="3" fill="none" opacity="0"/>
+        <circle r="${defender ? 13 : 15}" fill="${defender ? '#192f50' : cutter ? '#135949' : '#e84445'}" stroke="${defender?'#a6dfff':'white'}" stroke-width="2"/>
+        ${cutter ? '<circle r="13" fill="none" stroke="#ff6161" stroke-width="3.5"/>' : ''}
+        <text fill="white" text-anchor="middle" y="5" font-size="${defender ? 14 : 15}" font-weight="700">${label}</text>
+      </g>`;
+    });
+    return `<g id="coverage"></g>
+      <g id="playRoutes"></g>
+      ${players.join('')}
+      <rect id="playMarker" x="${team.zone?-22:-17}" y="-4.5" width="${team.zone?44:34}" height="9" rx="1" fill="#101415" stroke="#fff" stroke-width="2"/>`;
+  }
+
+  function teamRoutes() {
+    const s=steps[step], routes=[];
+    pieces=[];
+    if (team.man) find('#playerDC1 text').textContent=s.holder==='C1'?'H1':'C1';
+    if (s.guide) {
+      const points=s.guide.map(([x,y])=>fieldX(x)+','+y).join(' ');
+      routes.push(`<polygon points="${points}" fill="#fff" fill-opacity=".05" stroke="#fff" stroke-opacity=".6" stroke-dasharray="3 6" stroke-width="2"/>`);
+    }
+    for (const [id,[x0,y0]] of Object.entries(s.from)) {
+      const node=find('#player'+id);
+      const disc=id==='disc';
+      const [x,y]=s.to[id];
+      const active=s.active?.includes(id);
+      if (!disc) node.querySelector('.focusRing').setAttribute('opacity',active?1:0);
+      const pivot=disc && s.pass && (s.forehand ? 1 : x-x0)*(x0-s.from[s.holder][0])<0;
+      const release=disc && s.releaseFrom ? s.releaseFrom[0] : pivot ? 2*s.from[s.holder][0]-x0 : x0;
+      const releaseY=disc && s.releaseFrom ? s.releaseFrom[1] : y0;
+      const via=s.via?.[id];
+      const delay=disc ? s.releaseAt ?? .23 : s.delay?.[id]||0;
+      // Use the same two segments for the route and the moving player.
+      const turn=via && Math.hypot(via[0]-x0,via[1]-y0);
+      const split=via && turn/(turn+Math.hypot(x-via[0],y-via[1]));
+      pieces.push({id,node,x0,y0,x,y,release,releaseY,delay,via,split});
+      if ((id.startsWith('D') && !active) || (!via && Math.hypot(x-release,y-y0)<23)) continue;
+      const type=disc?'pass':'run';
+      const stroke=id.startsWith('D') ? '#a6dfff' : colors[type];
+      const bend=disc ? `Q${fieldX(s.pass[1])} ${s.pass[2]} ` : via ? `L${fieldX(via[0])} ${via[1]}L` : 'L';
+      const d=`M${fieldX(release)} ${releaseY}${bend}${fieldX(x)} ${y}`;
+      routes.push(`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${disc?3.5:2.8}" stroke-dasharray="${disc?'none':'7 6'}" opacity="${disc && s.intercept ? .5 : active||disc?1:.55}" marker-end="url(#${type}Tip)"/>`);
+      if (disc && s.intercept) {
+        const [,cx,cy]=s.pass;
+        const [ix,iy]=s.contact;
+        const ax=release+(cx-release)*s.intercept, ay=releaseY+(cy-releaseY)*s.intercept;
+        routes.push(`<path d="M${fieldX(release)} ${releaseY}Q${fieldX(ax)} ${ay} ${fieldX(ix)} ${iy}" fill="none" stroke="${colors.pass}" stroke-width="3.5" marker-end="url(#passTip)"/>`);
+      }
+      if (via) routes.push(`<circle cx="${fieldX(via[0])}" cy="${via[1]}" r="4.5" fill="#ffe196"/>`);
+    }
+    find('#playRoutes').innerHTML=routes.join('');
+    const cover=find('#coverage');
+    if (team.zone) {
+      cover.innerHTML=`<rect x="${force?21:400}" y="83" width="79" height="327" fill="#ffdf87" opacity="${s.holder==='H3' ? .18 : .09}"/>
+        <path class="cup" stroke="#ffdf87" stroke-width="4" fill="none"/>
+        <path class="mid" stroke="#acdffd" stroke-width="3" stroke-dasharray="7 5" fill="none"/>
+        <ellipse class="deep" rx="62" ry="24" fill="#a6dfff" fill-opacity=".16" stroke="#acdffd" stroke-dasharray="5 4"/>`;
+    } else if (team.man) {
+      const [x,y]=s.from[s.holder];
+      const axis=`M${fieldX(x)} ${y}V83`;
+      cover.innerHTML=`<path d="${axis}H${fieldX(21)}V${y-80}Z" fill="#ff8c82" fill-opacity=".27"/>
+        <path d="${axis}H${fieldX(479)}V${y-80}Z" fill="#ffdf80" fill-opacity=".23"/>
+        <path d="${axis}" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-dasharray="5 6"/>`;
+    } else cover.innerHTML='';
+    const outcome=s.blocked ? t('BLOCK','封阻成功') : s.miss ? t('TURNOVER','传盘失误') : s.score ? t('GOAL','得分') : '';
+    find('#playOutcome').innerHTML=outcome ? `<rect x="${s.miss?45:182}" y="${s.miss?42:374}" width="136" height="29" rx="14" fill="#0c3432"/>
+      <text x="${s.miss?113:250}" y="${s.miss?62:394}" text-anchor="middle" fill="#ffe196" font-size="16" font-weight="700">${outcome}</text>` : '';
+    if (s.blocked) {
+      const [x,y]=s.contact || s.to.disc;
+      cover.insertAdjacentHTML('beforeend',`<g id="blockImpact"><circle cx="${fieldX(x)}" cy="${y}" r="17" fill="none" stroke="#ffc359" stroke-width="7" stroke-dasharray="3 7.68"/></g>`);
+    }
+  }
+
+  function drawTeamMotion() {
+    const s=steps[step], time=elapsed/duration, pos={};
+    const stop=s.pass ? .84 : 1;
+    const fraction=start=>Math.min(1,Math.max(0,(time-start)/(stop-start)));
+    const flight=fraction(s.releaseAt ?? .23);
+    const mix=([x,y],[tx,ty],p)=>[x+(tx-x)*p,y+(ty-y)*p];
+    for (const {id,x0,y0,x,y,release,releaseY,delay,via,split} of pieces) {
+      const p=fraction(delay)*(id==='disc' ? s.intercept ?? 1 : 1), q=1-p;
+      if (id==='disc' && s.releaseFrom && time<delay) {
+        const progress=time/delay;
+        pos[id]=mix([x0,y0],s.releaseFrom,progress);
+        if (s.holder==='C2') pos[id][1]-=7*Math.sin(Math.PI*progress);
+      } else if (release!==x0 && time<delay) {
+        const angle=Math.PI*time/delay;
+        pos[id]=[x0+(release-x0)*(1-Math.cos(angle))/2,y0+17*Math.sin(angle)];
+      } else if (id==='disc' && s.pass) {
+        pos[id]=[q*q*release+2*q*p*s.pass[1]+p*p*x,q*q*releaseY+2*q*p*s.pass[2]+p*p*y];
+      } else if (via) {
+        pos[id]=p<split ? mix([x0,y0],via,p/split) : mix(via,[x,y],(p-split)/(1-split));
+      } else pos[id]=mix([x0,y0],[x,y],p);
+    }
+    // A stopped pass drops off the defender's hand instead of becoming a catch.
+    if (s.blocked && time>stop) {
+      const drop=(time-stop)/(1-stop);
+      pos.disc[0]+=(team.zone?-7:7)*drop;
+      pos.disc[1]+=14*drop*drop;
+    }
+    const plate=find('#playMarker');
+    const mark=([x,y])=>[x-20,y-30];
+    let marker=mark(pos[team.man || flight<.6 ? s.holder : s.receiver]);
+    let angle=34, opacity=team.man || !s.pass ? 1 : Math.max(0,1-4*flight,s.score?0:4*flight-3);
+    if (team.zone) {
+      // Keep the mark on H3 for forced errors. Only a completed pass moves the cup.
+      const [x,y]=s.holder==='H1' && s.pass ? mix(pos.H1,pos.H3,flight) : pos[s.holder];
+      const trap=s.focus==='trap' ? fraction(0) : Number(s.holder==='H3');
+      const loose=s.focus==='gap' ? (s.pass?1:fraction(0)) : 0;
+      const slide=s.holder==='H1' && s.pass ? Math.sin(Math.PI*flight) : 0;
+      pos.DC[1]-=24*slide;
+      marker=[x-20-16*trap-12*loose,y-30+31*trap+28*loose-15*slide];
+      angle=34+52*trap-28*loose;
+      if (s.holder==='C2') marker=mix([386,373],[368,263],fraction(0));
+      opacity=1;
+    } else if (team.man && s.holder==='C1') {
+      marker=mix(s.from.DC1,[150,261],fraction(0));
+      pos.DC1=mix(mark(pos.H1),[215,327],fraction(0));
+      angle=-34;
+    }
+    plate.setAttribute('transform',`translate(${fieldX(marker[0])} ${marker[1]}) rotate(${force?angle:-angle})`);
+    plate.setAttribute('opacity',opacity);
+    if(s.blocked) find('#blockImpact').setAttribute('opacity',flight>=.98?1:0);
+    const result=find('#playOutcome');
+    if (result) result.setAttribute('opacity',flight>=.985?1:0);
+    for(const {id,node} of pieces) {
+      const [x,y]=pos[id];
+      node.setAttribute('transform',`translate(${fieldX(x)} ${y})`);
+    }
+    if (team.zone) {
+      const point=([x,y])=>fieldX(x)+' '+y;
+      const cup=find('#coverage .cup');
+      cup.setAttribute('d',`M${point(marker)} ${s.focus==='gap'?'M':'L'}${point(pos.DC)} L${point(pos.DP)}`);
+      if (s.holder==='C2') cup.setAttribute('visibility','hidden');
+      find('#coverage .mid').setAttribute('d',`M${point(pos.DL)} L${point(pos.DM)} L${point(pos.DR)}`);
+      find('#coverage .deep').setAttribute('transform',`translate(${point(pos.DD)})`);
+      for (const role of ['cup','mid','deep']) find('#coverage .'+role).setAttribute('opacity',s.focus===role || s.focus==='trap' ? 1 : .58);
+    }
+  }
+
+  function drawIndividualRoutes() {
     const start = plays[selected].start;
     const release = steps.length-1;
     const fake = steps.findIndex(s=>s[3]==='fake');
@@ -189,6 +376,11 @@
     if (fake>=0 && step>fake && step<release) positions.disc = [fieldX(hx-19),hy];
     find('#playRoutes').innerHTML = routes.join('');
     for (const [id,[x,y]] of Object.entries(positions)) move(id,x,y);
+  }
+
+  function drawStep() {
+    if (team) teamRoutes();
+    else drawIndividualRoutes();
     find('.playStep strong').textContent = stepText(step);
     root.querySelectorAll('.playCue p').forEach((p,i) => {
       p.setAttribute('aria-hidden',String(i!==step));
@@ -205,6 +397,7 @@
   }
 
   function drawMotion(){
+    if (team) return drawTeamMotion();
     const [hx,hy] = plays[selected].start.H;
     const action = steps[step][3];
     const finish = steps.at(-1)[3];
@@ -231,13 +424,22 @@
     }
   }
 
+  function advanceStep() {
+    step=(step+1)%steps.length;
+    if (team?.zone && zoneAuto && step===0) {
+      nextCase();
+      render();
+      return true;
+    }
+    return false;
+  }
   function animate(now) {
     elapsed += last ? Math.min(now-last,100)*speed : 0;
     last = now;
     if(elapsed >= duration) {
       if (singleStep) return seek(step);
-      step = (step+1)%steps.length;
       elapsed -= duration;
+      if (advanceStep()) return;
       drawStep();
     } else drawMotion();
     frame = requestAnimationFrame(animate);
@@ -271,12 +473,18 @@
     `<button type="button" data-${attr}="${i+offset}" aria-pressed="${i+offset===current}">${t(...name)}</button>`).join('');
   function render() {
     const openTerms = find('details')?.open;
-    const play = plays[selected], group = groupIndex(), first = [0,4,7][group];
+    const defense = selected>=10, group = groupIndex(), first = [0,4,7,8,10][group];
+    if (selected===11 && !scenario) nextCase();
+    team = selected>=8 ? window.teamPlay(selected,selected===11 ? 7 : size,option===1,scenario) : null;
+    const play = team ? {...plays[selected],...team,goal:83} : plays[selected];
+    const playButtons = buttons(plays.slice(first,[4,7,8,10,12][group]).map(p=>p.name),'play',selected,first);
+    const format = size===5 ? t('2 handlers · 3 cutters','2 名控盘手 · 3 名跑位手') : t('3 handlers · 4 cutters','3 名控盘手 · 4 名跑位手');
     steps = play.chances ? [...play.steps,...play.chances[option]] : play.steps;
     const firstChance = t('First chance','第一机会'), second = t('Second chance','第二机会');
     const scores = play.directions && option===0;
     const chances = play.chances?.map((route,i)=>hand(i===0 || route.at(-1)[3]==='return'));
     const cue = (s,i) => {
+      if (team) return t(...s.cue);
       if (scores && i===steps.length-1) {
         return `<strong>${t('Cutter '+(receiver+1),(receiver+1)+' 号')} · ${t(...hand(scorePass(receiver).right))}</strong> ${t(...s)}`;
       }
@@ -285,12 +493,23 @@
       return `<strong>${next ? second : firstChance} · ${t(...chances[next?option:0])}</strong> ${t(...s)}`;
     };
     const control = (id, label) => `<button type="button" id="play${id}" title="${label}" aria-label="${label}">${icon(id.toLowerCase())}</button>`;
+    const zoneMenu=team?.zone ? `<div class="zoneMenu">
+      <select id="zoneCase" aria-label="${t('Zone scenario','联防案例')}">
+        ${Object.entries(zoneCases).map(([key,label])=>`<option value="${key}" ${key===scenario?'selected':''}>${t(...label)}</option>`).join('')}
+      </select>
+      <button id="zoneAuto" type="button" aria-pressed="${zoneAuto}" title="${t('Play all seven scenarios in random order','随机播放全部七个案例')}">${t('Shuffle','随机轮播')}</button>
+    </div>` : '';
     root.innerHTML = `
-      <h2 id="playHeading">${t('Offensive playbook','进攻战术板')}</h2>
-      <div class="playGroups" role="group" aria-label="${t('Play type','战术类别')}">${buttons(groups,'group',group)}</div>
-      <div class="playList" role="group" aria-label="${t('Play','战术')}">${buttons(plays.slice(first,[4,7,8][group]).map(p=>p.name),'play',selected,first)}</div>
+      <h2 id="playHeading">${buttons([['Offensive playbook','进攻战术板'],['Defensive playbook','防守战术板']],'board',Number(defense))}</h2>
+      <div class="playGroups" role="group" aria-label="${t('Play type','战术类别')}">${defense ? playButtons : buttons(groups,'group',group)}</div>
+      ${!defense ? `<div class="playList" role="group" aria-label="${t('Play','战术')}">${playButtons}</div>` : ''}
+      ${team?.zone ? `<div class="playFormat"><strong>7v7</strong> ${t('3 in the cup · 3 mids · 1 deep','3 人杯阵 · 3 人中场 · 1 人深区')}</div>${zoneMenu}`
+        : team ? `<div class="playFormat" role="group" aria-label="${t('Team size','每队人数')}">
+          ${[5,7].map(n=>`<button type="button" data-size="${n}" aria-pressed="${n===size}">${n}v${n}</button>`).join('')}
+          <span>${format}</span>
+        </div>` : ''}
       ${play.directions ? `<div class="playOption" role="group" aria-label="${t('First cut','1 号跑位')}">${t('First cut','1 号跑位')}${buttons(play.directions,'direction',direction ^ force)}</div>` : ''}
-      ${play.choices ? `<div class="playOption" role="group" aria-label="${t('Variation','战术变化')}">${t('Variation','变化')}${buttons(play.choices,'choice',option)}</div>` : ''}
+      ${play.choices ? `<div class="playOption" role="group" aria-label="${t('Variation','战术变化')}">${team ? t('Read','机会') : t('Variation','变化')}${buttons(play.choices,'choice',option)}</div>` : ''}
       ${chances ? `<div class="playChances">
         <div role="group" aria-label="${firstChance}"><span>${firstChance}</span>${buttons(chances.slice(0,1),'choice',option)}</div>
         <div role="group" aria-label="${second}"><span>${second}</span>${buttons(chances.slice(1),'choice',option,1)}</div>
@@ -299,13 +518,17 @@
       <div class="playForce" role="group" aria-label="${t('Force direction','逼盘方向')}">${buttons(forceSides,'force',force)}</div>
       ${field(play)}
       <div class="playKey${force?' mirrored':''}">
-        <span><i></i>${t('Primary handler','主控盘手')}</span>
+        <span><i></i>${team ? t('H · Handler','H · 控盘手') : t('Primary handler','主控盘手')}</span>
         ${play.start.S ? `<span><i class="support"></i>${t('Reset handler','副控盘手')}</span>` : ''}
-        ${play.start.C || play.start.C1 ? `<span><i class="receiver"></i>${t('Cutter','跑位手')}</span>` : ''}
-        <span><i class="marker"></i>${t('Marker','防守人')}</span>
+        ${play.start.C || play.start.C1 ? `<span><i class="receiver"></i>${team ? t('C · Cutter','C · 跑位手') : t('Cutter','跑位手')}</span>` : ''}
+        ${defense ? `<span><i class="defender"></i>${t('Defender','防守人')}</span>` : ''}
+        <span><i class="marker"></i>${t('Marker','封盘人')}</span>
+        ${team ? `<span><i class="highlight"></i>${t('Active','重点队员')}</span>` : ''}
         <span><i class="disc"></i>${t('Disc','飞盘')}</span>
+        ${team ? `<span><i class="plant"></i>${t('Plant','蹬地变向')}</span>` : ''}
         <span class="routes"><span><i class="run"></i>${t('Run','跑动')}</span><span><i class="pass"></i>${t('Throw','传盘')}</span></span>
       </div>
+      ${team?.zone ? `<div class="zoneKey">${t('C · Cup　 W · Wing　 M · Middle　 D · Deep','C · 杯阵　 W · 侧翼　 M · 中路　 D · 深区')}</div>` : ''}
       <div class="playCue"><div class="playStep"><strong></strong><span>${t('Tap a bar to play one step','点下方进度条，分步播放')}</span></div>${steps.map((s,i)=>`<p>${cue(s,i)}</p>`).join('')}</div>
       <div class="playProgress">${steps.map((_,i)=>`<button type="button" data-step="${i}" title="${t('Play one step','单步播放')} · ${stepText(i)}" aria-label="${t('Play','播放')} ${stepText(i)}"></button>`).join('')}</div>
       <div class="playControls">
@@ -318,31 +541,45 @@
         </select>
       </div>
       <details ${openTerms?'open':''}>
-        <summary>${t('Offensive terms','进攻术语')}</summary>
-        <dl>${terms.map(([key,label,en,cn])=>`<dt>${zh?label+' · ':''}${key}</dt><dd>${t(en,cn)}</dd>`).join('')}</dl>
+        <summary>${defense ? t('Defensive terms','防守术语') : t('Offensive terms','进攻术语')}</summary>
+        <dl>${(defense ? defenseTerms : terms).map(([key,label,en,cn])=>`<dt>${zh?label+' · ':''}${key}</dt><dd>${t(en,cn)}</dd>`).join('')}</dl>
       </details>`;
     drawStep();
     syncPlayback();
   }
 
-  root.addEventListener('change',e => { if(e.target.matches('select')) speed=Number(e.target.value); });
+  root.addEventListener('change',e => {
+    if (e.target.id==='zoneCase') {
+      scenario=e.target.value;
+      zoneAuto=singleStep=false;
+      queue=[];
+      step=elapsed=0;
+      render();
+      find('#zoneCase').focus({preventScroll:true});
+    } else if(e.target.matches('.playControls select')) speed=Number(e.target.value);
+  });
   root.addEventListener('click',e => {
     const button=e.target.closest('button');
     if (!button) return;
-    const {group,play,choice,direction:side,step:index,receiver:target} = button.dataset;
-    if (button.dataset.force!=null) {
+    const {board,size:count,group,play,choice,direction:side,step:index,receiver:target} = button.dataset;
+    if (button.id==='zoneAuto') {
+      zoneAuto=!zoneAuto;
+      button.setAttribute('aria-pressed',String(zoneAuto));
+    } else if (button.dataset.force!=null) {
       if (force===Number(button.dataset.force)) return;
       force=Number(button.dataset.force);
       render();
       find('[data-force][aria-pressed=true]').focus({preventScroll:true});
-    } else if (group!=null || play!=null || choice!=null || side!=null || target!=null) {
+    } else if (board!=null || count!=null || group!=null || play!=null || choice!=null || side!=null || target!=null) {
       if (button.getAttribute('aria-pressed') === 'true') return;
-      if(group!=null) selected = [0,4,7][group];
+      if(board!=null) selected = board==='1' ? 10 : 0;
+      if(count!=null) size=Number(count);
+      if(group!=null) selected = [0,4,7,8][group];
       if(play!=null) selected = Number(play);
       if(side!=null) direction=Number(side) ^ force;
       else if(target!=null) receiver=Number(target);
       else if(choice!=null) option=Number(choice);
-      else option=plays[selected].chances ? 1 : 0;
+      else if(count==null) option=plays[selected].chances ? 1 : 0;
       step = elapsed = 0;
       singleStep=false;
       render();
@@ -356,8 +593,8 @@
       singleStep=false;
       running=!running;
       if (running && elapsed===duration) {
-        step=(step+1)%steps.length;
         elapsed=0;
+        if (advanceStep()) return;
       }
       drawStep();
       syncPlayback();

@@ -11,7 +11,14 @@
   container-type:inline-size;
 }
 #tactics *{box-sizing:border-box}
-#tactics h2{font-size:22px;font-weight:700;line-height:1.25;margin:0 0 18px;letter-spacing:-.025em}
+#tactics h2{display:flex;margin:0 0 14px;border-bottom:1px solid #dce6e1}
+#tactics h2 button{flex:1;min-height:44px;margin-bottom:-1px;padding:4px 2px 10px;font-size:18px;letter-spacing:-.02em;border-radius:0;color:#637875;border-bottom:3px solid transparent}
+#tactics h2 button[aria-pressed=true]{color:#006958;border-bottom-color:#006958}
+#tactics .playFormat{display:flex;align-items:center;gap:6px;margin:12px 0;color:#45615f;font-size:13px}
+#tactics .playFormat button{min-height:34px;padding:5px 12px;border-color:#dae6e1}
+#tactics .playFormat button[aria-pressed=true]{background:#006958;color:white}
+#tactics .playFormat span{margin-left:4px}
+#tactics .playFormat strong{color:#006958;margin-right:6px}
 #tactics button,#tactics select {
   display:inline-flex;
   align-items:center;
@@ -36,7 +43,7 @@
 #tactics :focus-visible{outline:3px solid #b5650a;outline-offset:2px}
 #tactics button:disabled{opacity:.38;cursor:default}
 #tactics button:hover:not([aria-pressed=true],:disabled){background-color:#edf5f1}
-#tactics .playGroups{display:grid;grid-template-columns:repeat(3,1fr);padding:4px;background:#eff4f1;border-radius:13px}
+#tactics .playGroups{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:4px;background:#eff4f1;border-radius:13px}
 #tactics .playGroups button[aria-pressed=true]{background:#fff;color:#006958;box-shadow:0 1px 5px #112e2f18}
 #tactics .playList{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
 #tactics .playList button{border-color:#dae6e1;border-radius:30px;min-height:36px;font-size:13px}
@@ -64,9 +71,18 @@
 #tactics .playKey .receiver{background:none;border:2px solid #ed4849}
 #tactics .playKey .marker{width:17px;height:5px;border-radius:1px;background:#101415;transform:rotate(-34deg)}
 #tactics .playKey.mirrored .marker{transform:rotate(34deg)}
+#tactics .playKey .defender{background:#192f50;border:2px solid #8ac7f8}
+#tactics .playKey .highlight{background:none;border:3px solid #e1aa33}
+#tactics .playKey .plant{width:9px;height:9px;background:#ffe196;border:1px solid #a97712}
 #tactics .playKey .disc{width:10px;height:10px;background:#1372ff}
 #tactics .playKey .run,#tactics .playKey .pass{width:18px;height:0;background:none;border-radius:0;border-top:2px dashed #a97712}
 #tactics .playKey .pass{border-top:2px solid #1789c7}
+#tactics .zoneMenu{display:flex;align-items:stretch;gap:8px;margin:0 0 12px}
+#tactics #zoneCase{flex:1;max-width:none;min-width:0;width:0;margin:0;font-size:14px;color:#163f3c}
+#tactics #zoneAuto{border:1px solid #ccdcd4;padding:5px 10px;font-size:13px}
+#tactics #zoneAuto[aria-pressed=true]{color:white;background:#006958}
+#tactics #zoneAuto[aria-pressed=true]::before{content:'✓'}
+#tactics .zoneKey{color:#192f50;font-size:12px;font-weight:600;margin:0 0 12px}
 #tactics .playCue{display:grid;background:#f2f7f4;border-radius:12px;padding:14px}
 #tactics .playStep span{font-size:12px;color:#45615f}
 #tactics .playStep{display:flex;gap:4px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px;color:#006958;line-height:1.4}
@@ -92,9 +108,12 @@
 #tactics dd{color:#45615f;margin:2px 0 0}
 @media(max-width:680px){
   #tactics{padding:16px}
-  #tactics h2{font-size:20px}
+  #tactics .playField{width:calc(100% + 20px);margin-inline:-10px;border-radius:11px}
 }
 @container (max-width:410px) {
+  #tactics h2 button{font-size:15px}
+  #tactics .playFormat{font-size:12px}
+  #tactics .playFormat button{padding:5px 9px}
   #tactics .playGroups button{padding:6px 3px;font-size:13px}
   #tactics .playOption button{padding:3px 5px}
   #tactics .playChances{gap:8px}
@@ -108,6 +127,8 @@
   #tactics .playCue p{font-size:14px}
 }
 @container (max-width:320px) {
+  #tactics h2 button{font-size:13px}
+  #tactics .playGroups button{font-size:12px;overflow-wrap:anywhere}
   #tactics .playList button{flex:1 0 44%}
   #tactics .playKey{gap:7px 8px}
   #tactics #playToggle span{display:none}

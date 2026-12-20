@@ -701,6 +701,221 @@ test('signup works in a real browser without Google login', async t => {
       } finally {await h.context.close();}
     });
 
+    await t.test('Team boards mirror every formation, keep the disc with the receiver and fit mobile screens', async()=>{
+      const h=await session({event:'monday'});
+      try {
+        const {page}=h;
+        await page.setViewportSize({width:320,height:720});
+        const runs=await page.evaluate(()=>{
+          const board=document.querySelector('#tactics');
+          const find=s=>board.querySelector(s);
+          const all=s=>[...board.querySelectorAll(s)];
+          const select=(key,value)=>find('[data-'+key+'="'+value+'"]').click();
+          const point=node=>{
+            const {e,f}=node.transform.baseVal.getItem(0).matrix;
+            return [e,f];
+          };
+          const positions=()=>Object.fromEntries(all('.playField [id^="player"][transform],#playMarker')
+            .map(node=>[node.id.replace(/^player/,''),point(node)]));
+          const labels=patterns=>patterns.map(pattern=>{
+            const text=all('.playField text').find(node=>pattern.test(node.textContent));
+            if (!text) throw Error('Missing field label '+pattern);
+            const box=text.getBoundingClientRect(), field=find('.playField').getBoundingClientRect();
+            return (box.x+box.width/2-field.x)/field.width;
+          });
+          const step=()=>Number(find('[data-step][aria-current="step"]').dataset.step);
+          const fits=()=>board.scrollWidth<=board.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth+1;
+          const runs=[];
+          const zoneCases=['swing','dump','deep3','deep1','middle','wing','break'];
+          select('group',2);
+          select('direction',1); // Isolation's left/right choice must not flip the stack.
+          select('group',3);
+          if (!find('[data-size="5"][aria-pressed="true"]')) throw Error('Expected 5v5 by default');
+          for (const play of [8,9,10,11]) {
+            if (play===10) {
+              select('board',1);
+              if (all('[data-play]').length!==2) throw Error('Expected person and zone defense');
+            }
+            select('play',play);
+            for (const size of play===11 ? [7] : [5,7]) {
+              if (play!==11) select('size',size);
+              else {
+                if (find('[data-size="5"]:enabled,[data-choice]')) throw Error('Zone must stay 7v7');
+                if (!find('#zoneAuto[aria-pressed="true"]')) throw Error('Zone should cycle by default');
+                find('#zoneAuto').click();
+                if (!find('#zoneAuto[aria-pressed="false"]')) throw Error('Cannot pause zone cycling');
+                find('#zoneAuto').click();
+                if (!find('#zoneAuto[aria-pressed="true"]')) throw Error('Cannot resume zone cycling');
+              }
+              for (const choice of play===11 ? zoneCases : [0,1]) {
+                if (play!==11) select('choice',choice);
+                else {
+                  const menu=find('#zoneCase');
+                  menu.value=choice;
+                  menu.dispatchEvent(new Event('change',{bubbles:true}));
+                  if (!find('#zoneAuto[aria-pressed="false"]') || find('#zoneCase').value!==choice) {
+                    throw Error('Cannot pin zone case '+choice);
+                  }
+                }
+                find('#playRestart').click();
+                const start=positions(), frames=[];
+                const count=all('[data-step]').length;
+                if (count>1) { find('#playNext').click(); find('#playPrev').click(); } // Seek to end of step 1.
+                for (let i=0;i<count;i++) {
+                  if (i) find('#playNext').click();
+                  const right=positions();
+                  const path=find('#playRoutes path[marker-end*="passTip"]');
+                  const end=path?.getPointAtLength(path.getTotalLength());
+                  const pass=path && {end:[end.x,end.y],curve:path.getAttribute('d').includes('Q'),
+                    blocked:!!find('#blockImpact[opacity="1"]')};
+                  for (const path of all('#playRoutes path:not([marker-end*="passTip"])')) {
+                    if (!/^M[-.\d,\s]+(?:L[-.\d,\s]+)+$/.test(path.getAttribute('d'))) {
+                      throw Error('Expected straight running lanes in play '+play+' step '+i);
+                    }
+                  }
+                  const hasPlant=all('#playRoutes path[marker-end*="runTip"]').some(p=>p.getAttribute('d').split('L').length===3);
+                  const pair=find('#playRoutes polygon')
+                    ? all('.focusRing[opacity="1"]').map(r=>r.parentNode.id.slice(6)).sort() : [];
+                  if (play===10 && !pass && Math.hypot(right.disc[0]-right.H1[0],right.disc[1]-right.H1[1])<26) {
+                    const labels=all('[id^="playerD"] text').map(node=>node.textContent);
+                    if (new Set(labels).size!==size-1 || labels.includes('H1')) throw Error('Incorrect defensive matchup');
+                    for (const id of labels) {
+                      const x=right['D'+id][0];
+                      if (id==='H3' ? !(right.H1[0]<x && x<right.H3[0]) : x<=right[id][0]) {
+                        throw Error('Defender on wrong side of '+id);
+                      }
+                    }
+                    if (right.playMarker[0]>=right.H1[0]) throw Error('Marker on open side');
+                  }
+                  select('force',1);
+                  const left=positions();
+                  if (step()!==i) throw Error('Force switch lost step in play '+play);
+                  select('force',0);
+                  frames.push({right,left,pass,pair,hasPlant});
+                }
+                const en=labels([/break side/i,/end zone/i,/open side/i]), enFits=fits();
+                select('force',1);
+                document.querySelector('#language').click();
+                const zh=labels([/开放侧/,/得分区/,/破防侧/]), zhFits=fits();
+                if (play===11 && find('#zoneCase').value!==choice) throw Error('Lost pinned case '+choice);
+                if (step()!==count-1) throw Error('Language switch lost step in play '+play);
+                document.querySelector('#language').click();
+                select('force',0);
+                runs.push({play,size,choice,start,frames,en,zh,fits:enFits&&zhFits});
+              }
+            }
+          }
+          select('board',0);
+          return runs;
+        });
+        assert.equal(runs.length,19);
+        for (const {play,size,choice,start,frames,en,zh,fits} of runs) {
+          const label='play '+play+', '+size+'v'+size+', choice '+choice;
+          const ids=Object.keys(start);
+          const cutters=ids.filter(id=>id.startsWith('C'));
+          const handlers=ids.filter(id=>id.startsWith('H'));
+          assert.equal(cutters.length,size===5?3:4,label);
+          assert.equal(handlers.length,size-cutters.length,label);
+          if (play>=10) {
+            assert.ok(start.playMarker,label);
+            assert.equal(ids.filter(id=>id.startsWith('D')).length+1,size,label);
+          }
+          assert.ok(fits,label+' width');
+          assert.ok(frames.length,label+' steps');
+          for (const [left,center,right] of [en,zh]) assert.ok(left<.35 && Math.abs(center-.5)<.08 && right>.65,label);
+          for (const {right,left} of frames) for (const id of ids) {
+            const [x,y]=right[id], [mx,my]=left[id];
+            assert.ok(x>=0 && x<=500 && y>=0 && y<=410,label+' '+id+' outside field');
+            assert.ok(Math.abs(x+mx-500)<.01 && Math.abs(y-my)<.01,label+' '+id+' mirror');
+          }
+          if (play<10) assert.ok(frames.some(f=>f.hasPlant),label+' sharp plant');
+          const final=frames.at(-1).right;
+          const gap=(frame,id)=>Math.hypot(frame[id][0]-frame.disc[0],frame[id][1]-frame.disc[1]);
+          const caught=(frame,id)=>gap(frame,id)<26;
+          if (play<10) {
+            const axis=play===8 ? 0 : 1;
+            const line=cutters.map(id=>start[id][axis]);
+            assert.ok(Math.max(...line)-Math.min(...line)<45,label+' stack alignment');
+            assert.ok(final.disc[1]<83 && cutters.some(id=>caught(final,id)),label+' score');
+          }
+          if (play===8) {
+            const tail='C'+cutters.length, under=frames[0].right[tail];
+            assert.ok(under[0]>start[tail][0] && under[1]>start[tail][1],label);
+            const catchIndex=frames.findIndex(({right})=>caught(right,'C'+(cutters.length-choice)));
+            assert.ok(catchIndex>=0 && frames.slice(catchIndex+1,-1).some(({right})=>caught(right,'H1')),label);
+          }
+          const passes=frames.filter(f=>f.pass);
+          if (play===9) {
+            const pairs=size===5 ? [['C2','C3'],['C1','C3']] : [['C3','C4'],['C1','C2']];
+            const first=frames.findIndex(f=>f.pass && cutters.some(id=>caught(f.right,id)));
+            assert.ok(first>0,label+' swing precedes cutter catch');
+            const diamonds=frames.slice(0,first+1).filter(f=>f.pair.length);
+            assert.deepEqual(diamonds[0]?.pair,pairs[0],label+' open-side diamond');
+            assert.deepEqual(diamonds.at(-1)?.pair,pairs[choice],label+' receiving pair');
+            assert.ok(pairs[choice].some(id=>caught(frames[first].right,id)),label+' initial catch');
+            assert.ok(caught(passes[0].right,'H2'),label+' opening swing');
+            const dump=frames.findIndex((f,i)=>i>first && f.pass);
+            const handler=f=>handlers.find(id=>caught(f.right,id));
+            const swing=frames.findLastIndex(f=>f.pass && handler(f));
+            assert.ok(dump>first && swing>dump && handler(frames[dump]),label+' dump then swing');
+            const receiver=cutters.find(id=>caught(frames[first].right,id));
+            assert.deepEqual(frames[dump].right[receiver],frames[first].right[receiver],label+' stationary until dump');
+            assert.ok(frames[dump+1].right[receiver][1]<frames[dump].right[receiver][1]-40,label+' reset after dump');
+            const scorer=cutters.find(id=>caught(final,id));
+            const finish=frames.at(-2).right;
+            const partner=frames.at(-1).pair.find(id=>id!==scorer);
+            assert.ok(final[scorer][0]===finish[scorer][0] && final[scorer][1]<finish[scorer][1],label+' straight deep finish');
+            assert.deepEqual(final[partner],frames.at(-3).right[scorer],label+' fill vacated lane');
+            assert.ok(frames.slice(dump+1,swing).some(f=>f.pair.length===2 && !f.pass),label+' covered diamond');
+            assert.notEqual(handler(frames[dump]),handler(frames[swing]),label+' switch handlers');
+            assert.ok(frames.slice(swing+1).some(f=>f.pair.some(id=>caught(final,id))),label+' scoring pair');
+            const depth=frame=>cutters.concat(handlers).reduce((sum,id)=>sum+frame[id][1],0);
+            assert.ok(depth(final)<depth(start),label+' advance');
+          }
+          if (play>=10) assert.ok(caught(start,'H1'),label+' starts with H1');
+          if (play===10) {
+            const target='C'+cutters.length;
+            assert.equal(passes.length,choice?2:1,label+' throws');
+            const first=passes[0], before=frames[frames.indexOf(first)-1]?.right || start;
+            if (choice) {
+              assert.ok(before.C1[0]>start.C1[0] && first.right.C1[0]<start.C1[0],label+' plant across steps');
+              assert.ok(caught(first.right,'C1') && first.right.disc[0]<start.H1[0],label+' break throw');
+              assert.ok(caught(final,target) && final.disc[1]<83,label+' continuation score');
+            } else {
+              assert.ok(frames.some(f=>f.hasPlant),label+' sharp under');
+              assert.ok(first.pass.curve && first.pass.blocked,label+' OI block');
+              const [x,y]=first.pass.end;
+              assert.ok(x>final[target][0] && y>final[target][1],label+' lead the under');
+              assert.ok(Math.hypot(x-final.disc[0],y-final.disc[1])>10,label+' blocked before target');
+              assert.ok(gap(final,'D'+target)<=23 && !caught(final,target),label+' disc drops at defender');
+            }
+          }
+          if (play===11) {
+            assert.equal(passes.length,choice==='break'?3:2,label+' throws');
+            const edge=passes[0].right, before=frames[frames.indexOf(passes[0])-1]?.right || start;
+            assert.ok(caught(edge,'H3') && edge.H3[0]>400,label+' right sideline');
+            for (const id of ['DP','DC','DL','DM','DR','DD','playMarker']) {
+              assert.ok(edge[id][0]>before[id][0],label+' slide right '+id);
+            }
+            const block={deep3:['DD','C3'],deep1:['DD','C1'],middle:['DM','C2'],wing:['DR','C4']}[choice];
+            if (block) {
+              const [defender,target]=block;
+              assert.ok(passes[1].pass.blocked && gap(final,defender)<=23 && !caught(final,target),label+' denied by '+defender);
+              if (defender==='DD') assert.ok(final[target][1]<edge[target][1],label+' deep cut by '+target);
+            } else if (choice==='break') {
+              assert.ok(caught(passes[1].right,'C2') && caught(final,'C1') && final.disc[1]<83,label+' C2 to C1 score');
+            } else {
+              const target=choice==='swing'?'H2':'H1';
+              assert.ok(!passes[1].pass.blocked && !handlers.concat(cutters).some(id=>caught(final,id)),label+' incomplete');
+              assert.equal(gap(final,target),Math.min(...handlers.map(id=>gap(final,id))),label+' missed '+target);
+            }
+          }
+        }
+        assert.deepEqual(h.posts,[]);
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
     await t.test('malformed saved profiles do not break startup or set invalid options', async () => {
       const h=await session();
       try {
