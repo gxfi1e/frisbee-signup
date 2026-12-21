@@ -539,7 +539,7 @@
     return false;
   }
   function animate(now) {
-    if (practiceDialog.open) return;
+    if (practiceDialog.open || trainingViewer.open) return;
     elapsed += last ? Math.min(now-last,100)*speed : 0;
     last = now;
     if(elapsed >= duration) {
@@ -551,11 +551,13 @@
     frame = requestAnimationFrame(animate);
   }
   const practiceDialog=document.getElementById('practiceDialog');
+  const trainingViewer=document.getElementById('trainingViewer');
+  trainingViewer.addEventListener('close',syncPlayback);
   practiceDialog.addEventListener('close',syncPlayback);
   function syncPlayback() {
     cancelAnimationFrame(frame);
     last = 0;
-    if (visible && running && !practiceDialog.open) frame = requestAnimationFrame(animate);
+    if (visible && running && !practiceDialog.open && !trainingViewer.open) frame = requestAnimationFrame(animate);
     const label = running ? t('Pause','暂停') : t('Play','播放');
     const toggle = find('#playToggle');
     toggle.innerHTML = icon(running ? 'pause':'play')+`<span>${label}</span>`;

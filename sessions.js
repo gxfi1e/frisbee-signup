@@ -189,6 +189,7 @@
     el('mFill').parentElement.style.setProperty('--minimum', (min * 100 / max)+'%');
     el('mFill').style.width = Math.min(100, (monStatus?.count || 0) * 100 / max)+'%';
     renderTopicResults(isAfterCutoffFromIso(monStatus?.cutoffIso));
+    window.renderTrainingPlan(monStatus);
     const notices = {
       cancelled: [`Fewer than ${min} players signed up. Monday training and the game are cancelled.`, `报名人数不足 ${min} 人，本周一训练和比赛取消。`],
       full: [`All ${max} places are taken. If you can’t attend, please cancel before the deadline.`, `${max} 个名额已满。如无法参加，请在截止前取消报名。`],

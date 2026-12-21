@@ -735,6 +735,7 @@
   <link rel="stylesheet" href="./sessions.css">
   <link rel="stylesheet" href="./tactics.css">
   <link rel="stylesheet" href="./practice.css">
+  <link rel="stylesheet" href="./training.css">
 </head>
 
 <body>
@@ -779,6 +780,10 @@
     </div>
     <div id="mondayPage" hidden>
       <a href="#tactics" class="jumpPlays"><span data-zh="看进攻与防守战术动画">Watch offensive and defensive plays</span> ↓</a>
+      <details id="trainingPlan" hidden open>
+        <summary><span data-zh="周一训练计划">Monday training plan</span><span data-zh="19:30–20:40 · 70 分钟">19:30–20:40 · 70 min</span></summary>
+        <div id="trainingBody"></div>
+      </details>
       <div class="mondayGrid">
         <section class="trainingCard" aria-labelledby="trainingTitle">
           <div class="trainingHeading">
@@ -4145,6 +4150,34 @@
       });
     })();
   </script>
+  <dialog id="trainingViewer" aria-labelledby="trainingName">
+    <div id="trainingScreen"><div id="trainingStage">
+      <header>
+        <strong id="trainingName"></strong>
+        <button type="button" id="trainingFull"></button>
+        <button type="button" id="trainingClose" autofocus></button>
+      </header>
+      <div class="fieldMeta"><span>50 × 20 m</span>
+        <div id="trainingForce">
+          <button type="button" data-training-force="0"></button>
+          <button type="button" data-training-force="1"></button>
+        </div>
+        <span id="trainingKey"></span>
+      </div>
+      <svg id="trainingField" viewBox="0 0 500 200" role="img" aria-describedby="trainingCaption"></svg>
+      <div class="trainingCue"><b id="trainingCounter"></b><p id="trainingCaption"></p></div>
+      <div class="trainingControls">
+        <button type="button" id="trainingPrev">‹</button>
+        <button type="button" id="trainingPlay"></button>
+        <button type="button" id="trainingNext">›</button>
+        <input id="trainingScrub" type="range" min="0" max="100" step="0.1" value="0">
+        <select id="trainingSpeed">
+          <option value="0.5">0.5×</option><option value="1" selected>1×</option>
+          <option value="1.5">1.5×</option><option value="2">2×</option>
+        </select>
+      </div>
+    </div></div>
+  </dialog>
   <dialog id="practiceDialog" aria-labelledby="practiceHeading">
     <header>
       <h2 id="practiceHeading"></h2>
@@ -4170,6 +4203,10 @@
   <script src="./team-plays.js"></script>
   <script src="./tactics.js"></script>
   <script src="./practice.js"></script>
+  <script src="./training-teams.js"></script>
+  <script src="./training-drills.js"></script>
+  <script src="./training-viewer.js"></script>
+  <script src="./training-plan.js"></script>
   <script src="./sessions.js"></script>
 </body>
 </html>

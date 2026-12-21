@@ -47,6 +47,8 @@ for(const [event,signup,start,cutoff,min,max] of [
     assert.equal(st.count,max);
     assert.equal(st.isFull,true);
     assert.equal(st.topicCounts,undefined);
+    assert.equal(st.levelCounts,undefined);
+    assert.equal(st.trainingGroups,undefined);
     assert.equal(st.open,false);
     assert.equal((await h.post(signup)).ok,false);
     const cancel={action:'cancel',event,name:'Player '+(max-1),regId:result.regId};
@@ -123,26 +125,168 @@ test('Monday data stay private, separate from Friday and keyed to the event week
   assert.equal(h.sheets.Archive.rows.filter(row=>row[0]==='2026-10-23').length,1);
 });
 
-test('Monday publishes only active, current-week topic totals from the cutoff until midnight', async()=>{
+test('Monday publishes only active, current-week topic and level totals from the cutoff until midnight', async()=>{
   const h=setup();
   await h.post(monday);
-  await h.post({...monday,name:'Another',skills:['defense','moving','basics']});
-  await h.post({...monday,name:'Flexible',skills:['any']});
-  const cancelled=await h.post({...monday,name:'Out',skills:['advanced']});
+  await h.post({...monday,name:'Another',level:'1',skills:['defense','moving','basics']});
+  await h.post({...monday,name:'Flexible',level:'5',skills:['any']});
+  const cancelled=await h.post({...monday,name:'Out',level:'4',skills:['advanced']});
   await h.post({event:'monday',action:'cancel',name:'Out',regId:cancelled.regId});
   h.setTime('2026-10-12T11:59:59Z');
+  assert.equal((await h.get('monday')).levelCounts,undefined);
   assert.equal((await h.get('monday')).topicCounts,undefined);
   h.setTime('2026-10-12T12:00:00Z');
   const status=await h.get('monday');
   assert.equal(status.count,3);
   assert.deepEqual(status.topicCounts,{basics:1,advanced:0,moving:2,stacks:0,defense:1,other:1,any:1});
-  assert.doesNotMatch(JSON.stringify(status),/Sprint starts|Test Player|MON-|skills|level|comment/);
+  assert.deepEqual(status.levelCounts,[1,0,1,0,1]);
+  assert.equal(status.trainingGroups,undefined);
+  assert.doesNotMatch(JSON.stringify(status),/Sprint starts|Test Player|MON-|skills|level(?!Counts)|comment/);
   assert.deepEqual((await h.get('monday','players')).players,[{name:monday.name},{name:'Another'},{name:'Flexible'}]);
   assert.equal((await h.get('friday')).topicCounts,undefined);
+  assert.equal((await h.get('friday')).levelCounts,undefined);
   h.setTime('2026-10-12T21:00Z');
+  assert.equal((await h.get('monday')).levelCounts,undefined);
   assert.equal((await h.get('monday')).topicCounts,undefined);
   h.setTime('2026-10-19T12:00Z');
+  assert.deepEqual((await h.get('monday')).levelCounts,[0,0,0,0,0]);
   assert.deepEqual((await h.get('monday')).topicCounts,{basics:0,advanced:0,moving:0,stacks:0,defense:0,other:0,any:0});
+});
+
+test('Malformed Monday level cells are skipped without losing players or topic votes',async()=>{
+  const h=setup();
+  const levels=[2,'4',4,'',0,6,2.5,'3abc',true,'not a level'];
+  for (const [i,level] of levels.entries()) {
+    assert.equal((await h.post({...monday,name:'Player '+i})).ok,true);
+    h.sheets.Monday.rows.at(-1)[3]=level;
+  }
+  h.setTime('2026-10-12T20:59:59Z');
+  const status=await h.get('monday');
+  assert.equal(status.count,levels.length);
+  assert.equal(status.topicCounts.moving,levels.length);
+  assert.deepEqual(status.levelCounts,[0,1,0,2,0]);
+  assert.equal(status.trainingGroups,undefined);
+  assert.deepEqual((await h.get('monday','players')).players,levels.map((_,i)=>({name:'Player '+i})));
+});
+
+async function trainingSession(entries) {
+  const h=setup();
+  for (const [name,level] of entries) {
+    assert.equal((await h.post({...monday,name,level:String(level)})).ok,true);
+  }
+  for(let i=entries.length;i<10;i++) {
+    assert.equal((await h.post({...monday,name:'Player '+i})).ok,true);
+  }
+  h.setTime('2026-10-12T12:00Z');
+  return h;
+}
+
+function insertFridays(h, people) {
+  const archive=h.context.SpreadsheetApp.openById('mock-id').insertSheet('Archive');
+  archive.appendRow(['ArchieveTime','Name','Status']);
+  for (const [name,weeks] of people) {
+    for (let i=0;i<weeks;i++) {
+      const week=new Date(Date.UTC(2026,9,9-i*7)).toISOString().slice(0,10);
+      archive.appendRow([week,name,'Active']);
+    }
+  }
+  return archive;
+}
+
+test('Training groups use active current-week names only, after cutoff and at or above the minimum',async()=>{
+  const h=await trainingSession([['Alex',1],['Bo',2],['Kai',4],['Sam',5],['Ying Luo',3]]);
+  h.setTime('2026-10-12T11:59Z');
+  const out=await h.post({...monday,name:'Maojin Gong'});
+  assert.equal((await h.post({event:'monday',action:'cancel',name:'Maojin Gong',regId:out.regId})).ok,true);
+  h.sheets.Monday.appendRow(['2026-10-05','','Maojin Gong',4,'moving','','OLD','Active']);
+  assert.equal((await h.get('monday')).trainingGroups,undefined);
+  h.setTime('2026-10-12T12:00Z');
+  const status=await h.get('monday');
+  assert.deepEqual(status.trainingGroups,{
+    A:['Kai','Sam','Ying Luo','Player 5','Player 6','Player 7','Player 8','Player 9'],
+    B:['Alex','Bo'],lead:'Ying Luo'
+  });
+  assert.doesNotMatch(JSON.stringify(status),/Sprint starts|Maojin Gong|MON-|skills|level(?!Counts)|comment|attendance|reason/);
+  const players=await h.get('monday','players');
+  assert.equal(players.trainingGroups,undefined);
+  assert.ok(players.players.every(p=>Object.keys(p).join()==='name'));
+  assert.equal((await h.get('friday')).trainingGroups,undefined);
+  h.setTime('2026-10-12T21:00Z');
+  assert.equal((await h.get('monday')).trainingGroups,undefined);
+});
+
+test('Monday lead requires 14 distinct past active Fridays and ranks level, attendance, then signup order',async()=>{
+  const h=await trainingSession([['David',5],['Jo',3],['Anna Smith',4],['Max',4],['Ali',4],['Ying',5],['Bo',2]]);
+  const a=insertFridays(h,[['David',13],['Jo',19],['  ANNA   Smith ',14],['Max',15],['Ali',15],['Bo',16]]);
+  for (const [week,status] of [['2026-10-09','Active'],['2026-07-10','Cancelled'],['2026-10-16','Active'],
+                              ['2026-10-12','Active'],['2026-10-04','Active'],['invalid','Active']]) {
+    a.appendRow([week,'David',status]);
+  }
+  const lead=async()=>(await h.get('monday')).trainingGroups.lead;
+  assert.equal(await lead(),'Max');
+  a.appendRow(['2026-06-12','anna smith','Active']);
+  assert.equal(await lead(),'Anna Smith');
+  for (const header of ['WeekKey','ArchiveTime','AchieveTime','ArchieveTime']) {
+    a.rows[0][0]=header;
+    assert.equal(await lead(),'Anna Smith');
+  }
+  a.appendRow(['2026-07-10','David','Active']);
+  assert.equal(await lead(),'David');
+  h.sheets.Monday.rows[2][2]='MAOJIN   gong';
+  assert.equal(await lead(),'MAOJIN   gong');
+});
+
+test('Monday lead uses exact name fallbacks when no one qualifies or Friday history is unavailable',async()=>{
+  const h=await trainingSession([['David',3],['Daisy',4],['Maojin Gong Jr',3],['Player',3]]);
+  const lead=async()=>(await h.get('monday')).trainingGroups.lead;
+  assert.equal(await lead(),'');
+  const a=insertFridays(h,[['Player',13]]);
+  assert.equal(await lead(),'');
+  h.sheets.Monday.rows[5][2]='Ying Luo';
+  assert.equal(await lead(),'Ying Luo');
+  h.sheets.Monday.rows[6][2]='Da';
+  assert.equal(await lead(),'Da');
+  h.sheets.Monday.rows[7][2]='Shuqi';
+  assert.equal(await lead(),'Shuqi');
+  h.sheets.Monday.rows[8][2]='SHUQI  li';
+  assert.equal(await lead(),'SHUQI  li');
+  a.appendRow(['2026-07-10','Player','Active']);
+  assert.equal(await lead(),'Player');
+  a.getRange=()=>{throw new Error('Archive unavailable');};
+  assert.equal(await lead(),'SHUQI  li');
+});
+
+test('Monday recognizes confirmed short names without mistaking a different surname for the lead',async()=>{
+  const h=await trainingSession([['Shuqi Li',3],['DA',4],['Ying Yuan',5]]);
+  const archive=insertFridays(h,[['DALi',13],['Da Li',13],['Ying Luo',20]]);
+  const lead=async()=>(await h.get('monday')).trainingGroups.lead;
+  assert.equal(await lead(),'Shuqi Li');
+  archive.appendRow(['2026-07-10','DALi-tired','Active']);
+  assert.equal(await lead(),'DA');
+  h.sheets.Monday.rows[2][2]='Da Li';
+  assert.equal(await lead(),'Da Li');
+  h.sheets.Monday.rows[1][2]='Daisy';
+  h.sheets.Monday.rows[2][2]='David';
+  assert.equal(await lead(),'');
+  h.sheets.Monday.rows[3][2]='YING';
+  assert.equal(await lead(),'YING');
+  h.sheets.Monday.rows[4][2]='Maojin';
+  assert.equal(await lead(),'Maojin');
+});
+
+test('All-A groups share both halves with the lead on A, and all-B groups stay together',async()=>{
+  const h=await trainingSession(Array.from({length:11},(_,i)=>[i===9?'Maojin Gong':'Player '+i,4]));
+  const {A,B,lead}=(await h.get('monday')).trainingGroups;
+  assert.equal(A.length,6);
+  assert.equal(B.length,5);
+  assert.equal(lead,'Maojin Gong');
+  assert.ok(A.includes(lead));
+  assert.equal(new Set([...A,...B]).size,11);
+  const rows=h.sheets.Monday.rows.slice(1);
+  for(const row of rows) row[3]=1;
+  assert.deepEqual((await h.get('monday')).trainingGroups,{A:[],B:rows.map(row=>row[2]),lead});
+  rows[0][3]=3;
+  assert.deepEqual((await h.get('monday')).trainingGroups.A,['Player 0',lead]);
 });
 
 test('11 players cannot form Friday teams',async()=>{

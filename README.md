@@ -26,6 +26,28 @@ persist on this origin, but the preview roster resets when the server restarts.
 To review Monday results, run `node tests/preview.cjs 4175 --closed-monday`
 and open <http://127.0.0.1:4175/?event=monday>.
 
+### Monday training plan
+
+Between 15:00 and midnight in Jeddah, a confirmed Monday session shows an
+expanded 70-minute plan. The status response includes `levelCounts`, the
+five anonymous counts for ratings 1 through 5. Only a complete distribution
+is used for grouping and the weighted mean. The Monday status also includes
+`trainingGroups` with the starting A and B rosters and this week's lead.
+Only names are sent for the groups and lead. The lead designates a mentor
+for B on site, trains mainly with A and checks in with both groups.
+The lead books Pitch 4, sets up the drills and runs practice and the game.
+
+For the first 30 minutes the viewer shows one landscape pitch with B on
+the left and A on the right. Both groups throw across its width. After a
+5-minute break, the groups share the full pitch for 15 minutes of flow.
+If at least half of active registrations include
+`stacks`, the last 20 minutes use vertical stack. Otherwise a mean over
+3.5 selects vertical stack and end zone, 1.5 through 3.5 selects V-cut
+continuations, and a lower mean selects short cuts with light pressure.
+Missing ratings leave a provisional plan for the coach to confirm.
+The viewer has an independent clock and a 50 × 20 m field. The local
+closed-Monday preview uses simulated scores and sample votes.
+
 ## Google Apps Script
 
 Use `apps-script/Code.gs` as the full replacement for the supplied backend.

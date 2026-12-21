@@ -469,6 +469,7 @@ test('signup works in a real browser without Google login', async t => {
         await page.locator('#mTopicResults').waitFor();
         assert.equal(await page.locator('#trainingForm').isVisible(),false);
         assert.equal(await page.locator('#mTopicList li').count(),7);
+        assert.equal(await page.locator('#trainingPlan').isVisible(),false);
         assert.match(await page.locator('#mTopicList li').first().innerText(),/Throwing and catching on the move\s*4/);
         assert.equal(await page.locator('#mPlayers').isVisible(),true);
         await page.locator('#language').click();
@@ -1111,6 +1112,213 @@ test('signup works in a real browser without Google login', async t => {
           assert.deepEqual(h.errors,[]);
         } finally {await h.context.close();}
       }
+    });
+
+    const trainingVotes={basics:4,advanced:2,moving:8,stacks:1,defense:2,other:0,any:0};
+    await t.test('Monday training uses the actual level average and Stack votes to select the final drills', async()=>{
+      for (const [levelCounts,stacks,average,drills] of [
+        [[8,2,0,0,0],1,1.2,['seven']],
+        [[6,3,1,0,0],1,1.5,['seven','deep']],
+        [[0,1,4,4,1],4,3.5,['seven','deep']],
+        [[0,1,3,5,1],1,3.6,['vertical','endzone']],
+        [[1,2,4,2,1],5,3,['vertical']],
+        [[0,0,1,6,3],5,4.2,['vertical']],
+        [undefined,1,null,['seven','deep']],
+        [[0,1,3,4,1],1,null,['seven','deep']]
+      ]) {
+        const h=await session({event:'monday',time:'2026-10-12T12:00Z',
+          monday:{open:false,count:10,levelCounts,topicCounts:{...trainingVotes,stacks}}});
+        try {
+          const plan=h.page.locator('#trainingPlan');
+          assert.ok(await plan.isVisible() && await plan.evaluate(el=>el.open));
+          if (average===null) {
+            assert.ok(await plan.locator('#trainingMissing').isVisible());
+          } else {
+            assert.ok((await plan.locator('#trainingAverage').innerText()).includes(String(average)));
+            assert.ok(await plan.locator('#trainingZones').isVisible());
+          }
+          const keys=await plan.locator('[data-drill]:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.drill));
+          for (const key of ['flow',...drills]) assert.ok(keys.includes(key),key+' missing at '+average+' with '+stacks+' votes');
+          if (stacks===5) assert.ok(!keys.includes('seven') && !keys.includes('endzone'));
+          if (average===1.2) assert.ok(!keys.includes('deep'));
+          if (average!==null) {
+            const zones=await plan.locator('.zoneTitle b').evaluateAll(nodes=>nodes.map(n=>parseInt(n.textContent,10)));
+            assert.equal(zones[0]+zones[1],10);
+            if (average===3) assert.deepEqual(zones,[3,7]);
+          }
+          assert.deepEqual(h.posts,[]);
+          assert.deepEqual(h.errors,[]);
+        } finally {await h.context.close();}
+      }
+    });
+
+    await t.test('Monday shows both group lists and the lead as plain names in either language', async()=>{
+      const lead='Kai <em>J</em>';
+      const trainingGroups={B:['Lee <b>B</b>','王小明','Alex'],A:['Kim','Robin',lead,'Jo','Sam','Bo','Pat'],lead};
+      const h=await session({event:'monday',time:'2026-10-12T12:00Z',
+        monday:{open:false,count:10,levelCounts:[1,2,4,2,1],topicCounts:trainingVotes,trainingGroups}});
+      try {
+        const {page}=h;
+        for (const lang of ['en','zh-Hans']) {
+          if (lang==='zh-Hans') await page.locator('#language').click();
+          assert.equal(await page.locator('html').getAttribute('lang'),lang);
+          for (const zone of ['B','A']) {
+            const names=page.locator('#trainingZones [data-group-list="'+zone+'"] li:visible');
+            assert.deepEqual(await names.allTextContents(),trainingGroups[zone]);
+          }
+          assert.equal(await page.locator('#trainingLead:visible').innerText(),lead);
+          assert.doesNotMatch(await page.locator('.planLead').innerText(),/Archive|14\s*(?:次|Fridays)/i);
+        }
+        assert.deepEqual(h.posts,[]);
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('Pitch 4 shows both groups throwing across the short side before the combined drills', async()=>{
+      const h=await session({event:'monday',time:'2026-10-12T12:00Z',
+        monday:{open:false,count:10,levelCounts:[1,2,4,2,1],topicCounts:trainingVotes}});
+      try {
+        const {page}=h, field=page.locator('#trainingField');
+        await page.emulateMedia({reducedMotion:'reduce'});
+        for (const drill of ['basic','distance','curves','trio','square','flow']) {
+          await page.locator('#trainingPlan [data-drill="'+drill+'"]').click();
+          await field.waitFor();
+          if (drill==='flow') assert.equal(await field.locator('[data-zone]').count(),0);
+          else await field.evaluate((svg,key)=>{
+            const scrub=document.querySelector('#trainingScrub');
+            const triples=key==='trio' || key==='square';
+            for (let t=0;t<=100;t+=10) {
+              scrub.value=t;
+              scrub.dispatchEvent(new Event('input'));
+              const inverse=svg.getScreenCTM().inverse();
+              for (const [zone,left] of [['B',50],['A',250]]) {
+                const group=svg.querySelector('g[data-zone="'+zone+'"]');
+                const point=node=>inverse.multiply(node.getScreenCTM());
+                const player=n=>point(group.querySelector('[data-player="'+n+'"]'));
+                if (t===0) {
+                  const a=player(1), b=player(triples?3:2);
+                  const square=zone==='A' && triples;
+                  if (Math.abs(Math.abs(b.e-a.e)-(square?120:0))>.01 || Math.abs(b.f-a.f-(square?120:100))>.01)
+                    throw Error(key+' in '+zone+' starts with incorrect spacing or direction');
+                }
+                for (const node of [...group.querySelectorAll('[data-player]'),group.querySelector('[data-disc]')]) {
+                  const {e:x,f:y}=point(node);
+                  if (!(x>=left && x<=left+200 && y>=0 && y<=200)) throw Error(key+' outside zone '+zone+' at '+t+'%');
+                }
+              }
+            }
+          },drill);
+          await page.locator('#trainingClose').click();
+        }
+        assert.deepEqual(h.posts,[]);
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('V-cut rotations finish with D1 receiving against C2 on either force', async()=>{
+      const h=await session({event:'monday',time:'2026-10-12T12:00Z',
+        monday:{open:false,count:10,levelCounts:[1,2,4,2,1],topicCounts:trainingVotes}});
+      try {
+        const {page}=h, scrub=page.locator('#trainingScrub');
+        await page.emulateMedia({reducedMotion:'reduce'});
+        const checkHolder=holder=>page.locator('#trainingField').evaluate((svg,id)=>{
+          const point=selector=>svg.getScreenCTM().inverse().multiply(svg.querySelector(selector).getScreenCTM());
+          const p=point('[data-player="'+id+'"]');
+          const gap=({e,f})=>Math.hypot(p.e-e,p.f-f);
+          if (Math.abs(gap(point('#trainingDisc'))-12)>3) throw Error('Expected '+id+' to hold the disc');
+          if (id==='D1') {
+            const defender=gap(point('[data-player="C2"]'));
+            if (defender<20 || defender>70) throw Error('C2 should defend D1');
+          }
+        },holder);
+        for (const drill of ['break','seven','deep']) {
+          await page.locator('#trainingPlan [data-drill="'+drill+'"]').click();
+          const steps=await page.evaluate(key=>window.trainingDrills[key].steps,drill);
+          const swap=steps.findIndex(s=>s.rotate);
+          const seek=(i,fraction)=>scrub.fill(String(Math.round(1000*(i+fraction)/steps.length)/10));
+          assert.ok(swap>0);
+          if (drill!=='deep') {
+            await seek(swap-1,.98);
+            await checkHolder('H1');
+          }
+          await seek(swap,.99);
+          await checkHolder('H2');
+          assert.ok(await page.locator('#trainingField').evaluate((field,deep)=>{
+            const xy=s=>field.querySelector(s).transform.baseVal.getItem(0).matrix;
+            const c=xy('[data-player="C1"]');
+            if(c.e<445) return false;
+            if(!deep) return !field.querySelector('#trainingNextDisc');
+            const other=xy('#trainingNextDisc');
+            return Math.hypot(c.e-other.e,c.f-other.f)<14;
+          },drill==='deep'));
+          if(drill!=='break') {
+            for(const [offset,c,d] of [[0,'C1','D1'],[swap+1,'D1','C2']]){
+              await seek(offset+1,.99);
+              assert.ok(await page.locator('#trainingField').evaluate((field,[c,d])=>{
+                const xy=id=>field.querySelector('[data-player="'+id+'"]').transform.baseVal.getItem(0).matrix;
+                return xy(d).e<xy(c).e-20 && Math.abs(xy(d).f-xy(c).f)<15;
+              },[c,d]),d+' should get in front of '+c+' before the turn');
+            }
+          }
+          await scrub.fill('100');
+          await checkHolder('D1');
+          await page.locator('[data-training-force="1"]').click();
+          await checkHolder('D1');
+          await scrub.fill('0');
+          await checkHolder('H1');
+          await page.locator('#trainingClose').click();
+        }
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('Monday plan opens at 15:00, keeps its fold and uses an independent 50 × 20 field on mobile', async()=>{
+      const h=await session({event:'monday',movingClock:true,time:'2026-10-12T11:59Z',
+        monday:{count:10,levelCounts:[1,2,4,2,1],topicCounts:trainingVotes}});
+      try {
+        const {page}=h, plan=page.locator('#trainingPlan'), viewer=page.locator('#trainingViewer');
+        await page.setViewportSize({width:320,height:720});
+        const fits=el=>el.scrollWidth<=el.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth+1;
+        assert.equal(await plan.isVisible(),false);
+        await page.clock.fastForward(60000);
+        await plan.waitFor();
+        assert.ok(await plan.evaluate(fits));
+        assert.match(await plan.innerText(),/19:30[\s\S]*20:40/);
+        await page.locator('#playRestart').click();
+        await page.locator('#playNext').click();
+        const pose=()=>page.locator('#tactics #playerS').getAttribute('transform');
+        const before=await pose();
+        await plan.locator('summary').first().click();
+        await page.locator('#language').click();
+        assert.equal(await plan.evaluate(el=>el.open),false);
+        await plan.locator('summary').first().click();
+        assert.match(await plan.innerText(),/[\u4e00-\u9fff]/);
+        assert.ok(await plan.evaluate(fits));
+        await plan.locator('[data-drill="seven"]').first().click();
+        await viewer.waitFor();
+        assert.ok(await viewer.evaluate(fits));
+        const field=page.locator('#trainingField'), scrub=page.locator('#trainingScrub');
+        assert.equal(await field.getAttribute('viewBox'),'0 0 500 200');
+        await scrub.fill('42');
+        const right=await field.innerHTML();
+        await page.clock.runFor(500);
+        assert.equal(await scrub.inputValue(),'42');
+        await page.locator('[data-training-force="1"]').click();
+        assert.notEqual(await field.innerHTML(),right);
+        // Simulate a phone that declines the native fullscreen request.
+        await page.locator('#trainingScreen').evaluate(el=>{el.requestFullscreen=()=>Promise.reject(new Error('unsupported'));});
+        await page.locator('#trainingFull').click();
+        assert.ok(await field.evaluate(el=>el.clientWidth>el.clientHeight*2 && el.clientWidth>innerWidth));
+        await page.locator('#trainingFull').click();
+        await page.locator('#trainingClose').click();
+        await viewer.waitFor({state:'hidden'});
+        assert.equal(await pose(),before);
+        assert.equal(await page.locator('#playToggle').getAttribute('aria-label'),'播放');
+        await page.clock.fastForward(9*3600000);
+        await plan.waitFor({state:'hidden'});
+        assert.deepEqual(h.posts,[]);
+        assert.deepEqual(h.errors,[]);
+      } finally {await h.context.close();}
     });
 
     await t.test('malformed saved profiles do not break startup or set invalid options', async () => {

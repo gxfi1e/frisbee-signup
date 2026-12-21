@@ -296,13 +296,19 @@ function getRegistrationStatus(event = "friday"){
   };
   if (roster && now >= window.cutoff) {
     const totals = Object.fromEntries(MONDAY_SKILLS.map(id => [id, 0]));
+    const levelCounts = [0, 0, 0, 0, 0];
     for (const player of roster) {
+      if (/^[1-5]$/.test(player.level)) levelCounts[Number(player.level) - 1]++;
       const choices = new Set(player.skills.split(",").map(id => id.trim()));
       for (const id of choices) {
         if (MONDAY_SKILLS.includes(id)) totals[id]++;
       }
     }
     status.topicCounts = totals;
+    status.levelCounts = levelCounts;
+    if (count >= window.min && levelCounts.reduce((sum, n) => sum + n, 0) === count) {
+      status.trainingGroups = mondayTrainingGroups_(roster, window.weekKey);
+    }
   }
   return status;
 }
@@ -371,10 +377,85 @@ function mondayRoster_(weekKey, sh = signupSpreadsheet_().getSheetByName("Monday
   const roster = [];
   getSheetDataRows_(sh).forEach((row, i) => {
     if (row[7] === "Active" && weekKeyText_(row[0]) === weekKey) {
-      roster.push({ rowNumber:i + 2, name:String(row[2]), skills:String(row[4]), regId:row[6] });
+      roster.push({ rowNumber:i + 2, name:String(row[2]), level:row[3], skills:String(row[4]), regId:row[6] });
     }
   });
   return roster;
+}
+
+// Match confirmed aliases for attendance only. Keep the signup name and
+// registration ID intact, and never match a first name inside another full name.
+function attendanceKey_(name) {
+  const key = normalizePlayerName_(name).replace(/\s/g, "");
+  if (key === "maojin") return "maojingong";
+  if (key === "shuqi") return "shuqili";
+  if (key === "da" || key === "dali-tired" || key === "dali-slow") return "dali";
+  if (key === "ying") return "yingluo";
+  return key;
+}
+
+function pastFridayCounts_(weekKey) {
+  const counts = new Map();
+  const archive = getArchiveInfo_();
+  if (!archive) return counts;
+  const name = archive.headers.indexOf("Name");
+  const status = archive.headers.indexOf("Status");
+  if (name < 0 || status < 0) return counts;
+
+  // Count each player at most once per past Friday.
+  for (const week of archive.weeks) {
+    if (week >= weekKey || !/^\d{4}-\d{2}-\d{2}$/.test(week) || new Date(week).getUTCDay() !== 5) continue;
+    const present = new Set();
+    for (const row of archive.byWeek[week]) {
+      if (String(row[status]).trim() === "Active") present.add(attendanceKey_(row[name]));
+    }
+    for (const key of present) counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  return counts;
+}
+
+function mondayLead_(players, weekKey) {
+  const primary = players.find(p => p.key === "maojingong") || players.find(p => p.key === "maojin");
+  if (primary) return primary;
+
+  let counts;
+  try {
+    counts = pastFridayCounts_(weekKey);
+  } catch (_) {
+    // A missing or unreadable Friday archive must not interrupt Monday signup.
+    counts = new Map();
+  }
+  const appearances = p => counts.get(attendanceKey_(p.key)) || 0;
+  const qualified = players.filter(p => p.level >= 3 && appearances(p) >= 14);
+  qualified.sort((a, b) => b.level - a.level || appearances(b) - appearances(a) || a.rowNumber - b.rowNumber);
+  if (qualified.length) return qualified[0];
+
+  for (const fullName of ["shuqili", "dali", "yingluo"]) {
+    const match = players.find(p => p.key === fullName) || players.find(p => attendanceKey_(p.key) === fullName);
+    if (match) return match;
+  }
+  return null;
+}
+
+function mondayTrainingGroups_(roster, weekKey) {
+  const players = roster.map(p => ({name:p.name, key:normalizePlayerName_(p.name).replace(/\s/g, ""), level:Number(p.level), rowNumber:p.rowNumber}));
+  const lead = mondayLead_(players, weekKey);
+  const groups = {A:[], B:[], lead:lead ? lead.name : ""};
+  const allA = players.every(p => p.level >= 3);
+  const allB = players.every(p => p.level <= 2);
+  if (allA) {
+    // Run the A drills on both halves. Keep the lead on side A.
+    if (lead) groups.A.push(lead.name);
+    for (const p of players) {
+      if (p !== lead) (groups.A.length <= groups.B.length ? groups.A : groups.B).push(p.name);
+    }
+  } else {
+    for (const p of players) {
+      const side = !allB && (p.level >= 3 || p === lead) ? groups.A : groups.B;
+      side.push(p.name);
+    }
+  }
+  return groups;
 }
 
 function changeMonday_(action, data, window){
@@ -1193,7 +1274,7 @@ function getArchiveInfo_(){
   const headers = archive.getRange(1, 1, 1, lastCol).getValues()[0];
   const data = archive.getRange(2, 1, archive.getLastRow() - 1, lastCol).getValues();
 
-  const idxWeek = findHeaderIndex_(headers, ["WeekKey", "ArchieveTime", "ArchiveTime"]);
+  const idxWeek = findHeaderIndex_(headers, ["WeekKey", "ArchieveTime", "AchieveTime", "ArchiveTime"]);
   if (idxWeek < 0) return null;
 
   const byWeek = {};

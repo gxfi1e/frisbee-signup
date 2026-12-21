@@ -1,0 +1,138 @@
+/* Post-cutoff Monday plan and its dedicated landscape field. */
+#trainingPlan,#trainingViewer{box-sizing:border-box;color:var(--ink);background:white;border-radius:18px}
+#trainingPlan{margin:0 0 22px;border:1px solid var(--line);scroll-margin-top:12px}
+#trainingPlan *,#trainingViewer *{box-sizing:border-box}
+#trainingPlan>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:14px;padding:18px 24px;color:#075346}
+#trainingPlan>summary::-webkit-details-marker{display:none}
+#trainingPlan>summary span:first-child{font-size:22px;font-weight:720;letter-spacing:-.02em;flex:1}
+#trainingPlan>summary span+span{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#trainingPlan>summary::after{content:'+';font-size:22px;background:#edf6f0;display:grid;place-items:center;width:32px;height:32px;border-radius:50%}
+#trainingPlan[open]>summary::after{content:'−'}
+#trainingBody{padding:0 24px 18px;line-height:1.45;font-size:14px}
+#trainingBody p{color:#3b5551;margin:4px 0 0}
+.planStats,.planSection,.zoneTitle,.planActions,.planTime,.trainingControls,.trainingCue,#trainingStage header,.fieldMeta{display:flex;align-items:center;gap:10px}
+.planStats{background:#f2f7f4;color:#43625d;padding:10px 16px;border-radius:12px;font-size:14px;gap:12px 36px;flex-wrap:wrap}
+.planStats b{color:#075346;font-size:17px;margin-left:5px;font-variant-numeric:tabular-nums}
+#trainingMissing{padding:8px 12px;background:#fff4df;border-radius:10px}
+.planSection{margin-top:18px;gap:18px}
+.planSection b,.planTime b{font-size:15px;font-variant-numeric:tabular-nums;color:#006958;white-space:nowrap}
+.planSection strong,.planBlock strong{font-size:16px}
+.planSection span,.planTime span,#trainingBody .planNote{font-size:13px;color:var(--sub)}
+.planCoach{margin:6px 0 12px;color:#3b5551}
+#trainingZones{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+#trainingZones section{padding:14px 16px 6px;border-radius:12px;border:1px solid #d5e6dd;background:#fcfefc;min-width:0}
+.zoneLetter{display:grid;place-items:center;width:28px;height:28px;background:#006958;color:white;font-weight:700;border-radius:8px}
+#trainingZones section:first-child .zoneLetter{background:#ffd794;color:#643c09}
+.zoneTitle b{margin-left:auto;color:#006958}
+.zoneDrill{display:grid;grid-template-columns:1fr auto;align-items:center;border-top:1px solid #e3ebe6;padding:12px 0;gap:2px 12px;margin-top:10px}
+.zoneDrill+.zoneDrill{margin-top:0}
+.zoneDrill small{font-size:13px;color:#006958;grid-column:1;font-weight:600}
+.zoneDrill strong{font-size:15px;grid-column:1}
+.zoneDrill p{grid-column:1/-1}
+.zoneDrill button{grid-column:2;grid-row:1/3}
+#trainingBody button,#trainingStage button,#trainingStage select{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;margin:0;width:auto;border:1px solid #bedcd0;background:#f1f8f4;color:#00614f;border-radius:10px;line-height:1.2;padding:8px 12px;font-size:14px;font-weight:650;cursor:pointer}
+#trainingBody button:hover,#trainingStage button:hover{background:#dbeee5}
+#trainingBody button span{font-size:10px}
+.planLead{display:grid;grid-template-columns:minmax(128px, 22%) 1fr;align-items:center;gap:18px;margin:12px 0 0;padding:14px 16px;background:#fff8e9;border-radius:12px}
+.planLead>div:first-child{display:grid;gap:3px;overflow-wrap:anywhere}
+.planLead span{font-size:13px;font-weight:650;color:#76511d}
+#trainingLead{font-size:19px;color:#173d35;line-height:1.25}
+#trainingBody .planLead p{margin:0;color:#324942}
+#trainingBody .planLead p+p{margin-top:4px}
+#trainingZones [data-group-list]{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:12px 0}
+#trainingZones [data-group-list] li{padding:3px 10px;border-radius:7px;background:#e4f3ee;color:#104f43;max-width:100%;overflow-wrap:anywhere;font-weight:550}
+#trainingZones [data-group-list="B"] li{background:#fff1d7;color:#684511}
+#trainingBody .planNote{margin:9px 0 18px}
+.planBlock{display:grid;grid-template-columns:115px 1fr auto;gap:16px;padding:14px 0;border-top:1px solid var(--line);align-items:start}
+.planTime{flex-direction:column;align-items:start;gap:3px}
+.planActions{gap:6px;align-self:center;max-width:260px;flex-wrap:wrap;justify-content:flex-end}
+#trainingBody .planDecision{margin:0;padding:9px 14px;background:#fff5df;color:#684711;border-radius:9px}
+#trainingBody .planRules+.planBlock{border:0}
+.planRules{margin:8px 0 0;font-size:13px}
+.planRules summary{cursor:pointer;color:var(--green);font-weight:650}
+.planRules dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;margin:8px 0 0;padding:12px;border-radius:10px;background:#f2f7f4}
+.planRules dt{font-weight:650}
+.planRules dd{margin:0}
+.planGame{font-size:14px;border-top:1px solid var(--line);color:#006958;font-weight:650;padding-top:12px}
+html:has(#trainingViewer[open]){overflow:hidden}
+#trainingViewer{border:0;padding:0;max-width:none;width:min(1040px,100% - 24px);max-height:95dvh;overscroll-behavior:contain}
+#trainingViewer::backdrop{background:#052925bc}
+#trainingStage{width:100%;padding:18px;background:#fff}
+#trainingStage header{margin-bottom:8px}
+#trainingStage header strong{flex:1;font-size:19px;line-height:1.25}
+#trainingStage header button,#trainingForce button{font-size:13px;min-height:36px}
+.fieldMeta{color:#47625c;font-size:13px;margin:8px 0;flex-wrap:wrap;font-weight:600}
+#trainingForce{display:flex;gap:4px}
+#trainingKey{margin-left:auto;font-size:12px;font-weight:500}
+#trainingField [data-zone] [data-player] text{transform:rotate(-90deg)}
+#trainingField [data-player="D1"] .cutterRing,
+#trainingField .secondRep [data-player="C2"] .cutterRing{display:none}
+#trainingField .secondRep [data-player="D1"] .cutterRing{display:block}
+#trainingField .secondRep [data-player="D1"] circle:first-child{fill:#125344;stroke:white}
+#trainingField .secondRep [data-player="C2"] circle:first-child{fill:#162f54;stroke:#9ed5ff}
+#trainingField{display:block;border-radius:10px;width:100%;aspect-ratio:5/2;background:#105346;overflow:hidden}
+.trainingCue{margin:12px 0;padding:10px 12px;background:#edf6f0;border-radius:10px;font-size:15px;line-height:1.4}
+#trainingCounter{color:#006958;min-width:42px;white-space:nowrap}
+#trainingStage .trainingControls button{min-width:42px;font-size:22px;padding:5px}
+#trainingStage #trainingPlay,#trainingForce button[aria-pressed=true]{background:#006958;color:white}
+#trainingStage #trainingPlay{font-size:14px;min-width:82px}
+#trainingStage #trainingSpeed{font-size:16px;padding-inline:6px}
+#trainingScrub{flex:1;min-width:0;padding:0;margin:0;height:38px;accent-color:#006958;border:0;cursor:pointer}
+#trainingScreen:fullscreen{background:#072e28;overflow:hidden}
+#trainingStage.wide{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:1;border-radius:0;display:grid;gap:6px;grid-template-rows:auto auto minmax(0,1fr) auto auto;padding:10px 18px;align-items:center;background:#072e28;color:white}
+#trainingViewer:has(.wide){max-height:none;width:100dvw;height:100dvh;margin:0;border-radius:0;overflow:visible}
+#trainingStage.wide header,#trainingStage.wide .fieldMeta,#trainingStage.wide .trainingCue{margin:0}
+#trainingStage.wide .fieldMeta{color:white}
+#trainingStage.wide .trainingCue{color:var(--ink)}
+#trainingStage.wide #trainingField{width:100%;height:100%;background:transparent}
+@media(orientation:portrait){
+  #trainingStage.wide{transform-origin:0 0;transform:translateX(100dvw) rotate(90deg);width:100dvh;height:100dvw}
+}
+@media(max-width:940px){
+  #trainingZones{grid-template-columns:1fr}
+  .planBlock{grid-template-columns:110px 1fr;gap:6px 12px}
+  .planActions{grid-column:2;max-width:none;justify-content:start}
+}
+@media(max-width:680px){
+  #trainingPlan>summary{padding:14px 16px;gap:4px;display:grid;grid-template-columns:1fr auto}
+  #trainingPlan summary span:first-child{font-size:19px}
+  #trainingPlan summary span+span{grid-column:1;font-size:13px}
+  #trainingPlan>summary::after{grid-column:2;grid-row:1/3}
+  #trainingBody{padding:0 14px 14px}
+  .planStats{gap:6px 14px;font-size:13px;padding:9px 10px}
+  .planStats b{font-size:15px;margin-left:2px}
+  .planLead{grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}
+  .planLead>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+  .planSection{display:grid;grid-template-columns:1fr auto;gap:4px}
+  .planSection strong{grid-column:1/-1;grid-row:2}
+  #trainingZones section{padding:12px 12px 4px}
+  .zoneDrill,.planBlock{display:flex;flex-direction:column;align-items:start;gap:4px}
+  .zoneDrill button{margin-top:5px!important}
+  .planTime{width:100%;flex-direction:row;justify-content:space-between}
+  .planActions{align-self:start;margin-top:4px}
+  #trainingViewer{width:calc(100% - 12px)}
+  #trainingStage{padding:12px}
+  #trainingStage header,#trainingStage .trainingControls{gap:5px}
+  #trainingStage header strong{font-size:16px}
+  #trainingStage:not(.wide) header{flex-wrap:wrap}
+  #trainingStage:not(.wide) header strong{flex-basis:100%}
+  #trainingStage:not(.wide) .trainingControls{flex-wrap:wrap}
+  #trainingStage:not(.wide) #trainingScrub{flex-basis:100%;order:-1}
+  #trainingStage:not(.wide) #trainingKey{margin:0}
+  #trainingStage:not(.wide) #trainingSpeed{margin-left:auto}
+  #trainingStage:not(.wide) .trainingCue{font-size:14px;align-items:start;gap:6px}
+  #trainingStage button{padding:6px 8px}
+}
+@media(max-height:540px) and (orientation:landscape),(max-width:540px) and (orientation:portrait){
+  #trainingStage.wide{gap:3px;padding:4px 10px;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto}
+  #trainingStage.wide header{grid-area:1/2}
+  #trainingStage.wide header strong{padding-inline:5px}
+  #trainingStage.wide #trainingField,#trainingStage.wide .trainingCue,#trainingStage.wide .trainingControls{grid-column:1/-1}
+  #trainingStage.wide #trainingForce{flex-direction:row;gap:3px}
+  #trainingStage.wide .fieldMeta>span{display:none}
+  #trainingStage.wide .fieldMeta{grid-area:1/1;font-size:11px;gap:4px}
+  #trainingStage.wide #trainingForce button{min-height:30px;font-size:12px;padding:4px 6px}
+  #trainingStage.wide #trainingKey{display:none}
+  #trainingStage.wide .trainingCue{padding:4px 10px;font-size:13px;min-height:43px}
+  #trainingStage.wide header strong{font-size:15px}
+}

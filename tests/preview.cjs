@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {setup} = require('./sheets-fixture.cjs');
 const types = {'.js':'text/javascript', '.css':'text/css', '.html':'text/html', '.svg':'image/svg+xml'};
-const files = ['index.html','config.js','friday-language.js','tactics.js','team-plays.js','sessions.js','tactics.css','sessions.css','practice.js','practice.css','flight.svg'];
+const files = ['index.html','config.js','friday-language.js','tactics.js','team-plays.js','sessions.js','tactics.css','sessions.css','practice.js','practice.css','flight.svg',
+  'training-plan.js','training-viewer.js','training-drills.js','training-teams.js','training.css'];
 const events = {
   monday:setup('2026-10-11T10:00Z'),
   friday:setup('2026-10-15T10:00Z')
@@ -59,15 +60,23 @@ async function main(){
       archive.appendRow(['WeekKey','Gender','Score']);
       for (const score of [2,3,4,3,4,2,3,2,3,5,4,3,2,4]) archive.appendRow(['2026-10-09',score%2?'Male':'Female',score]);
     }
+    if (event==='monday' && closedMonday) {
+      const archive=app.context.SpreadsheetApp.openById('mock-id').insertSheet('Archive');
+      archive.appendRow(['WeekKey','Name','Status']);
+      for(let i=0;i<16;i++) {
+        const friday=new Date(Date.UTC(2026,9,9-7*i)).toISOString().slice(0,10);
+        archive.appendRow([friday,'Robin','Active']);
+      }
+    }
     const status=await app.get(event);
     if (status.event!==event || !status.open) throw Error('Expected an open '+event+' fixture');
     const names = ['Alex','Sam','Jules','Charlie','Lee','Kai','Ari','Robin','Jo','Pat'];
     const preferences = [
-      ['moving','stacks','basics'],['moving','advanced'],['basics','moving'],['moving','defense'],
-      ['any'],['advanced','moving'],['advanced','stacks'],['basics'],['defense','moving'],['moving','advanced']
+      ['moving','stacks','basics'],['moving','advanced','basics'],['moving','stacks','advanced'],
+      ['moving','advanced','basics'],['moving','basics'],['advanced'],['any'],['any'],['any'],['any']
     ];
     for (const [i,name] of names.entries()) {
-      const fields = event==='monday' ? {level:'3',skills:preferences[i]} :
+      const fields = event==='monday' ? {level:String([1,2,2,2,3,3,3,4,4,5][i]),skills:preferences[i]} :
         {gender:i%2?'Female':'Male',throwing:'3',catch:'3',fitness:'3',experience:'3',practice:'1–3 years',preference:i%3?'Cutter':'Handler'};
       const signup=await app.post({action:'register',event,name,...fields});
       if (!signup.ok) throw Error('Preview signup failed for '+event);
