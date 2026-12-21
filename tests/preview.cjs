@@ -57,8 +57,15 @@ async function main(){
   for (const [event,app] of Object.entries(events)){
     if (event==='friday') {
       const archive=app.context.SpreadsheetApp.openById('mock-id').insertSheet('Archive');
-      archive.appendRow(['WeekKey','Gender','Score']);
-      for (const score of [2,3,4,3,4,2,3,2,3,5,4,3,2,4]) archive.appendRow(['2026-10-09',score%2?'Male':'Female',score]);
+      archive.appendRow(['WeekKey','Name','Status','Gender','Score']);
+      const players=['Alex','Jules','Robin','Charlie','Lee','Kai','Ari','Sam','Jo','Pat','Taylor','Max','Morgan','Kim'];
+      const appearances=[12,11,11,10,9,8,7,6,5,4,4,3,2,1];
+      players.forEach((name,i)=>{
+        for (let j=0;j<appearances[i];j++) {
+          const week=new Date(Date.UTC(2026,9,9-7*j)).toISOString().slice(0,10);
+          archive.appendRow([week,name,'Active',i%2?'Female':'Male',1+(i%5)]);
+        }
+      });
     }
     if (event==='monday' && closedMonday) {
       const archive=app.context.SpreadsheetApp.openById('mock-id').insertSheet('Archive');

@@ -1422,11 +1422,13 @@ function buildGenderChart(){
 }
 
 // ================= ATTENDANCE RANKING =================
+function attendanceRanking_(archive) {
+  return [...fridayAttendance_(archive).values()]
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
 function rankingRows_(archive) {
-  const totals = fridayAttendance_(archive);
-  return [...totals.values()]
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-    .map(p => [p.name.replace(/^=/, "'="), p.count]);
+  return attendanceRanking_(archive).map(p => [p.name.replace(/^=/, "'="), p.count]);
 }
 
 function writeAttendanceRanking_(ranking, sorted) {
@@ -2051,6 +2053,8 @@ function analytics_(){
   return json_({
     ok:true,
     latestWeek,
+    attendance: headers.includes("Name") && headers.includes("Status")
+      ? attendanceRanking_(archiveInfo) : undefined,
     latest: {
       n: latestStats.n,
       avg: latestStats.avg,

@@ -1106,7 +1106,7 @@
       <div class="hr"></div>
 
       <details id="analyticsDetails">
-        <summary><b>Analytics</b> (latest week + trends)</summary>
+        <summary><b>Analytics</b> (latest week, attendance &amp; trends)</summary>
 
         <div class="box" id="analyticsBox">
           <div class="headRow">
@@ -1120,6 +1120,18 @@
             <div class="teamtitle" style="margin:0;">Latest week</div>
             <div class="hint" id="latestSummary" style="margin-top:6px;"></div>
           </div>
+
+          <section class="box analyticsCard" id="attendanceCard" aria-labelledby="attendanceTitle" hidden>
+            <h3 class="teamtitle" id="attendanceTitle">Attendance leaderboard</h3>
+            <p>All archived Fridays. Each active signup counts once per player per week.</p>
+            <table aria-labelledby="attendanceTitle">
+              <thead>
+                <tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Fridays</th></tr>
+              </thead>
+              <tbody id="attendanceRows" data-i18n-skip></tbody>
+            </table>
+            <button type="button" id="attendanceToggle" aria-controls="attendanceRows" aria-expanded="false" hidden></button>
+          </section>
 
           <div class="box analyticsCard" id="histCard" style="margin-top:10px;" hidden>
             <div class="teamtitle" style="margin:0;">Score Distribution</div>
@@ -2929,7 +2941,9 @@
 
     function writeCachedAnalytics(data){
       if (data && data.ok && data.latest) {
-        writeCachedObject(LS_ANALYTICS_CACHE, data);
+        // Keep historical names out of local storage, including on background prefetch.
+        const {attendance, ...summary} = data;
+        writeCachedObject(LS_ANALYTICS_CACHE, summary);
       }
     }
 
@@ -3535,7 +3549,52 @@
     const trend2Card = document.getElementById("trend2Card");
     const analyticsCards = [latestCard, histCard, levelsCard, genderCard, percentCard, trend1Card, trend2Card].filter(Boolean);
 
+    const attendanceCard = document.getElementById("attendanceCard");
+    const attendanceRows = document.getElementById("attendanceRows");
+    const attendanceToggle = document.getElementById("attendanceToggle");
+
+    function showAttendance(expanded){
+      for (const row of attendanceRows.rows) {
+        row.hidden = !expanded && Number(row.dataset.rank) > 10;
+      }
+      attendanceToggle.setAttribute("aria-expanded", String(expanded));
+      attendanceToggle.textContent = expanded ? "Show top 10" : "Show all " + attendanceRows.rows.length + " players";
+    }
+
+    attendanceToggle.addEventListener("click", () => {
+      const expanded = attendanceToggle.getAttribute("aria-expanded") === "true";
+      showAttendance(!expanded);
+      if (expanded) attendanceCard.scrollIntoView({block:"start"});
+    });
+
+    function renderAttendance(players){
+      attendanceRows.replaceChildren();
+      attendanceCard.hidden = true;
+      if (!Array.isArray(players) || !players.length || !players.every(p =>
+        typeof p?.name === "string" && p.name.trim() && Number.isSafeInteger(p.count) && p.count > 0
+      )) return;
+
+      // Ranking arrives in descending order. Equal totals share a rank, even at the cutoff.
+      let rank = 0;
+      players.forEach(({name, count}, i) => {
+        if (!i || players[i-1].count !== count) rank = i + 1;
+        const row = attendanceRows.insertRow();
+        row.dataset.rank = rank;
+        const place = document.createElement("span");
+        place.textContent = rank;
+        row.insertCell().append(place);
+        row.insertCell().textContent = name;
+        const total = row.insertCell();
+        total.textContent = count;
+        total.style.setProperty("--share", (100 * count / players[0].count) + "%");
+      });
+      attendanceToggle.hidden = rank <= 10;
+      showAttendance(!attendanceToggle.hidden && attendanceToggle.getAttribute("aria-expanded") === "true");
+      attendanceCard.hidden = false;
+    }
+
     function setAnalyticsCardsVisible(visible){
+      if (!visible) attendanceCard.hidden = true;
       analyticsCards.forEach(el => { el.hidden = !visible; });
     }
 
@@ -3741,6 +3800,7 @@
     }
 
     function renderAnalyticsPayload(data){
+      renderAttendance(data?.attendance);
       const rawTrend = Array.isArray(data?.trend) ? data.trend : [];
       const filteredTrend = rawTrend.filter(hasTrendWeekData);
       const latestHasData = hasCompletedWeekStats(data?.latest);

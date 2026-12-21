@@ -195,7 +195,13 @@
     "Close": "关闭",
 
     "Analytics": "数据统计",
-    "(latest week + trends)": "（最近一周及历史趋势）",
+    "(latest week, attendance & trends)": "（最近一周、参加次数及历史趋势）",
+    "Attendance leaderboard": "参加次数排行榜",
+    "All archived Fridays. Each active signup counts once per player per week.": "统计所有已归档的周五比赛，每人每周的有效报名只计一次。",
+    "Rank": "名次",
+    "Player": "球员",
+    "Fridays": "参加次数",
+    "Show top 10": "只看前 10 名",
     "Latest week": "最近一个比赛周",
     "Score Distribution": "综合评分分布",
     "Skill Level Distribution": "技术水平分布",
@@ -273,6 +279,7 @@
       .replace(/^At least (\d+) players are required\.$/, "至少需要 $1 人才能开赛。")
       .replace(/^(\d+)h left$/, "剩余 $1 小时")
       .replace(/^(\d+)m left$/, "剩余 $1 分钟")
+      .replace(/^Show all (\d+) players$/, "查看全部 $1 人")
       .replace(/^(\d+) players$/, "$1 人")
       .replace(/^Male: (\d+|—)\s+Female: (\d+|—)$/, "男 $1 人　女 $2 人")
       .replace(/^Handler: (\d+|—)\s+Cutter: (\d+|—)$/, "控盘手 $1 人　跑位手 $2 人")

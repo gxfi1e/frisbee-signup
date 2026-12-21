@@ -73,6 +73,12 @@ the number of active players who selected each topic for that session. Multiple
 choices count once per topic. Comments and individual choices remain private.
 Monday scores and drill choices never contribute to Friday's rankings or teams.
 
+Friday **Analytics** shows an all-time attendance leaderboard. It uses the same
+calculation as the `Ranking` sheet and counts each player's active registrations
+once per archived Friday. These totals reflect signups and do not verify on-field attendance.
+The leaderboard includes only display names and totals. The first ten places
+include ties. Expand the list to see every player.
+
 The Monday playbook offers synchronized before-and-after drills in a separate
 viewer. Open **Mistakes & corrections** to compare the two routes. After the
 cutoff, **Weekly focus** links the most requested specific topics to the same

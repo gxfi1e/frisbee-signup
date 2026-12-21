@@ -405,6 +405,40 @@ test('A failed manual rearchive leaves both the prior week and the Friday signup
   assert.deepEqual(archive.rows.slice(1).map(r=>r[12]),[2.8,3.01]);
 });
 
+test('Friday Analytics matches Ranking without writing sheets or returning individual ratings or IDs',async()=>{
+  const h=setup();
+  const db=h.context.SpreadsheetApp.openById('mock-id');
+  const archive=db.insertSheet('Archive');
+  archive.appendRow(['ArchieveTime','Name','Status','Gender','Score','RegID']);
+  for(const [week,name,status='Active'] of [
+    ['2026-09-25','Da Li'],['2026-10-02','DA'],['2026-10-02','Da Li'],
+    ['2026-10-02','Kai'],['2026-10-09','Kai'],['2026-10-09','Sam'],
+    ['2026-10-09','Jo','Cancelled'],['2026-10-05','Monday player']
+  ]) archive.appendRow([week,name,status,'Male',3,'private-id']);
+  const before=JSON.stringify(h.sheets);
+  const data=await h.get('friday','analytics');
+  assert.equal(data.ok,true);
+  assert.equal(data.latestWeek,'2026-10-09');
+  assert.ok(data.latest.n>0 && data.trend.length);
+  assert.deepEqual(data.attendance,[{name:'Da Li',count:2},{name:'Kai',count:2},{name:'Sam',count:1}]);
+  assert.equal(JSON.stringify(h.sheets),before);
+  assert.equal((await h.get('monday','analytics')).ok,false);
+  h.context.buildAttendanceRanking();
+  assert.deepEqual(h.sheets.Ranking.rows.slice(1),data.attendance.map(p=>[p.name,p.count]));
+  archive.appendRow(['2026-10-16','Sam','Active','Male',4,'private-id']);
+  assert.equal((await h.get('friday','analytics')).attendance.find(p=>p.name==='Sam').count,2);
+});
+
+test('Legacy Friday archives with scores only still return statistics without an attendance list',async()=>{
+  const h=setup();
+  const archive=h.context.SpreadsheetApp.openById('mock-id').insertSheet('Archive');
+  archive.appendRow(['WeekKey','Gender','Score']);
+  archive.appendRow(['2026-10-09','Female',3]);
+  const data=await h.get('friday','analytics');
+  assert.equal(data.latest.n,1);
+  assert.equal(data.attendance,undefined);
+});
+
 test('Attendance ranks distinct active Fridays, folds aliases and leaves unrelated columns intact',()=>{
   const h=setup();
   const archive=insertFridays(h,[['Alex Lee',3],[' Alex  Lee ',1],['Da Li',2],['Da',1],['Ben',1]]);

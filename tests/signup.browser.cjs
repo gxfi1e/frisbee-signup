@@ -55,6 +55,7 @@ test('signup works in a real browser without Google login', async t => {
             const action = new URL(url).searchParams.get('action');
             const selected = new URL(url).searchParams.get('event') === 'monday' ? monday : status;
             data = action === 'status' ? selected : action === 'players' ? {ok:true, players:[]} : {ok:false};
+            if (action==='analytics' && selected===status && options.analytics) data=options.analytics;
             if (action==='players' && selected===monday) {
               const players = options.mondayPlayers || [];
               data = {ok:true,event:'monday',weekKey:'2026-10-12',count:players.length,players};
@@ -76,6 +77,62 @@ test('signup works in a real browser without Google login', async t => {
       else await page.waitForFunction(() => document.getElementById('statusPill').textContent !== 'Loading...');
       return {context,page,errors,posts,urls};
     }
+
+    const fridayAnalytics={ok:true,latestWeek:'2026-10-09',latest:{n:14,avg:3,std:0.4,eliteFrac:0},trend:[]};
+    await t.test('Friday attendance displays ties, protects names, and expands in both languages without charts',async()=>{
+      const names=['Max','Kim <b>Lee</b>','王小明','A'.repeat(80),'Joy','Rae','Sky','Pat','Robin','Sam','Lee','Jo'];
+      const attendance=names.map((name,i)=>({name,count:[12,11,11,10,9,8,7,6,5,4,4,1][i]}));
+      const h=await session({event:'friday',analytics:{...fridayAnalytics,attendance}});
+      try {
+        const {page}=h;
+        await page.setViewportSize({width:320,height:800});
+        await page.locator('#language').click();
+        await page.locator('#analyticsDetails > summary').click();
+        const board=page.locator('#attendanceCard'), visible=board.locator('tbody tr:visible');
+        await visible.first().waitFor();
+        assert.equal(await board.locator('h3').innerText(),'参加次数排行榜');
+        assert.deepEqual(await board.locator('th').allTextContents(),['名次','球员','参加次数']);
+        assert.deepEqual(await visible.locator('td:first-child').allTextContents(),['1','2','2','4','5','6','7','8','9','10','10']);
+        assert.deepEqual(await visible.locator('td:nth-child(2)').allTextContents(),names.slice(0,11));
+        assert.equal(await board.locator('tbody b').count(),0);
+        assert.ok(await page.locator('#latestSummary').isVisible());
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+        const button=board.locator('button');
+        assert.equal(await button.innerText(),'查看全部 12 人');
+        await button.click();
+        assert.equal(await visible.count(),12);
+        assert.equal(await button.getAttribute('aria-expanded'),'true');
+        await page.locator('#language').click();
+        assert.equal(await board.locator('h3').innerText(),'Attendance leaderboard');
+        assert.equal(await button.innerText(),'Show top 10');
+        assert.deepEqual(await visible.locator('td:nth-child(2)').allTextContents(),names);
+        assert.deepEqual(await visible.locator('td:last-child').allTextContents(),attendance.map(p=>String(p.count)));
+        await button.click();
+        assert.equal(await visible.count(),11);
+        assert.equal(await button.getAttribute('aria-expanded'),'false');
+        const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('frisbee_analytics_cache_v1')));
+        assert.equal(saved.data.latest.n,14);
+        assert.equal('attendance' in saved.data,false);
+        assert.deepEqual(h.errors,[]);
+        assert.deepEqual(h.posts,[]);
+      } finally {await h.context.close();}
+    });
+
+    await t.test('Short, missing or invalid attendance lists leave the other Friday statistics usable',async()=>{
+      for (const attendance of [[{name:'Kim',count:1}],undefined,[],[{name:'Lee',count:-1}], [null]]) {
+        const h=await session({event:'friday',analytics:{...fridayAnalytics,attendance}});
+        try {
+          const {page}=h;
+          await page.locator('#analyticsDetails > summary').click();
+          await page.locator('#latestCard').waitFor();
+          assert.match(await page.locator('#latestSummary').innerText(),/Players: 14/);
+          assert.equal(await page.locator('#attendanceCard').isVisible(),attendance?.[0]?.count===1);
+          assert.equal(await page.locator('#attendanceToggle').isVisible(),false);
+          assert.deepEqual(h.errors,[]);
+          assert.deepEqual(h.posts,[]);
+        } finally {await h.context.close();}
+      }
+    });
 
     await t.test('signup, local restore, opt-out, clear and cancellation', async () => {
       const h=await session();

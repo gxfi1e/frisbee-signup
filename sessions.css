@@ -93,6 +93,22 @@ button,textarea,input,select{font-family:inherit}
 #fridayPage .gameLine2{font-size:13px;color:var(--sub);margin-top:8px}
 #fridayPage button.secondary{background:#29544d}
 #fridayPage #scrollHint{background:#154b42}
+#analyticsDetails>summary{cursor:pointer;line-height:1.5}
+#attendanceCard{background:white;scroll-margin-top:12px}
+#attendanceCard p,#attendanceCard th{color:var(--sub);font-size:12px;line-height:1.5}
+#attendanceCard table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;font-variant-numeric:tabular-nums;margin-top:8px}
+#attendanceCard :is(th,td){padding:7px 0;border-bottom:1px solid #e7eeea}
+#attendanceCard :is(th,td):first-child{width:42px;text-align:center;padding-right:8px}
+#attendanceCard :is(th,td):last-child{width:30%;min-width:60px;text-align:right}
+#attendanceRows td:nth-child(2){overflow-wrap:anywhere;font-weight:600}
+#attendanceRows td:first-child span{display:inline-block;min-width:25px;line-height:25px;border-radius:50%;color:var(--sub);font-size:13px}
+#attendanceRows [data-rank="1"] td:first-child span{background:#ffe7b3;color:#774200;font-weight:700}
+#attendanceRows [data-rank="2"] td:first-child span{background:#e4ecef;color:#354e59;font-weight:700}
+#attendanceRows [data-rank="3"] td:first-child span{background:#fae1d0;color:#84421d;font-weight:700}
+#attendanceRows td:last-child{color:var(--green);font-weight:700;position:relative}
+#attendanceRows td:last-child::before{content:"";position:absolute;left:0;right:32px;top:calc(50% - 2.5px);height:5px;border-radius:4px;background:linear-gradient(to right,#24957a var(--share),#e4efeb var(--share))}
+#attendanceToggle{margin:10px 0 0;color:var(--green);background:#edf7f3;font-size:14px;border-radius:9px;padding:11px 8px}
+#attendanceToggle:hover{background:#dcf1e8}
 @media (min-width:941px){
   body:has(#fridayPage:not([hidden])) :is(.siteHeader,main){max-width:790px}
 }
