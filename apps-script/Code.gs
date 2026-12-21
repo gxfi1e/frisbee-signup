@@ -23,25 +23,24 @@ const TEAM_DRAFT_RESTARTS = 12;
 
 const MAIN_INPUT_COLS = 11;  // A:K
 const MAIN_TOTAL_COLS = 12;  // A:L
+const FRIDAY_HEADERS = ["Timestamp", "Name", "Gender", "Throwing", "Catch", "Fitness", "Experience",
+                        "PracticeDuration", "Preference", "RegID", "Status", "Score"];
 
-const SCORE_FORMULA = `=ARRAYFORMULA(
-  IF(B2:B="","",
-    ROUND(
-      0.3*IFERROR(VALUE(D2:D),0) +
-      0.25*IFERROR(VALUE(E2:E),0) +
-      0.2*IFERROR(VALUE(F2:F),0) +
-      0.15*IFERROR(VALUE(G2:G),0) +
-      0.1*IF(SUBSTITUTE(SUBSTITUTE(TRIM(H2:H),"–","-"),"—","-")="< 3 months",1,
-        IF(SUBSTITUTE(SUBSTITUTE(TRIM(H2:H),"–","-"),"—","-")="3-12 months",2,
-        IF(SUBSTITUTE(SUBSTITUTE(TRIM(H2:H),"–","-"),"—","-")="1-3 years",3.1,
-        IF(SUBSTITUTE(SUBSTITUTE(TRIM(H2:H),"–","-"),"—","-")="3-5 years",4.1,
-        IF(SUBSTITUTE(SUBSTITUTE(TRIM(H2:H),"–","-"),"—","-")="> 5 years",4.6,
-        IF(SUBSTITUTE(SUBSTITUTE(TRIM(H2:H),"–","-"),"—","-")="> 3 years",4.3,0)))))),
-      3
-    )
-  )
-)`;
+const PRACTICE_SCORES = {
+  "< 3 months": 1,
+  "3-12 months": 2,
+  "1-3 years": 3.1,
+  "3-5 years": 4.1,
+  "> 5 years": 4.6,
+  "> 3 years": 4.3
+};
 
+// Each L cell owns one row. No spill range can collide with a previous week's formulas.
+function fridayScoreFormula_(row){
+  const duration = `SUBSTITUTE(SUBSTITUTE(TRIM(H${row}),"–","-"),"—","-")`;
+  const choices = Object.entries(PRACTICE_SCORES).map(([label, points]) => `"${label}",${points}`).join(",");
+  return `=IF(B${row}="","",ROUND(0.3*D${row}+0.25*E${row}+0.2*F${row}+0.15*G${row}+0.1*SWITCH(${duration},${choices}),3))`;
+}
 
 // ================= BASIC =================
 function signupSpreadsheet_(){
@@ -56,7 +55,6 @@ function getMainSheetSafe(){
   // must never receive the Friday formula or a row in the Friday layout.
   const sh = signupSpreadsheet_().getSheets().find(tab => tab.getName() !== "Monday");
   if (!sh) throw new Error("Friday sheet missing.");
-  ensureMainSheetSchema(sh);
   return sh;
 }
 
@@ -72,11 +70,6 @@ function ensureMainSheetSchema_(sh){
   const headerCell = sh.getRange(1, COL.score + 1);
   if (!String(headerCell.getValue() || "").trim()) {
     headerCell.setValue("Score");
-  }
-
-  const formulaCell = sh.getRange(2, COL.score + 1);
-  if (formulaCell.getFormula().replace(/\s+/g, "") !== SCORE_FORMULA.replace(/\s+/g, "")) {
-    formulaCell.setFormula(SCORE_FORMULA);
   }
 }
 
@@ -95,16 +88,12 @@ function ensureHeaderRow_(sh, headers){
 
 function installScoreFormula(){
   const sh = getMainSheetSafe();
-
-  sh.getRange(1, COL.score + 1).setValue("Score");
-
-  const maxRows = sh.getMaxRows();
-  if (maxRows >= 2) {
-    sh.getRange(2, COL.score + 1, maxRows - 1, 1).clearContent();
+  ensureMainSheetSchema_(sh);
+  const last = Math.max(2, getMainLastDataRow_(sh));
+  for (let row = 2; row <= last; row++) {
+    const cell = sh.getRange(row, COL.score + 1);
+    if (cell.getFormula() || cell.getValue() === "") cell.setFormula(fridayScoreFormula_(row));
   }
-
-  sh.getRange(2, COL.score + 1).setFormula(SCORE_FORMULA);
-  Logger.log("Installed ARRAYFORMULA in L2.");
 }
 
 function resetScoreFormula(){
@@ -394,25 +383,32 @@ function attendanceKey_(name) {
   return key;
 }
 
-function pastFridayCounts_(weekKey) {
-  const counts = new Map();
-  const archive = getArchiveInfo_();
-  if (!archive) return counts;
+// Count each normalized player once per active Friday for both Ranking and Monday leads.
+function fridayAttendance_(archive, before) {
+  const totals = new Map();
+  if (!archive) return totals;
   const name = archive.headers.indexOf("Name");
   const status = archive.headers.indexOf("Status");
-  if (name < 0 || status < 0) return counts;
+  if (name < 0 || status < 0) throw new Error("Missing Archive Name or Status.");
 
-  // Count each player at most once per past Friday.
   for (const week of archive.weeks) {
-    if (week >= weekKey || !/^\d{4}-\d{2}-\d{2}$/.test(week) || new Date(week).getUTCDay() !== 5) continue;
+    if ((before && week >= before) || !/^\d{4}-\d{2}-\d{2}$/.test(week) || new Date(week).getUTCDay() !== 5) continue;
     const present = new Set();
     for (const row of archive.byWeek[week]) {
-      if (String(row[status]).trim() === "Active") present.add(attendanceKey_(row[name]));
+      if (String(row[status]).trim() !== "Active") continue;
+      const display = String(row[name] || "").trim().replace(/\s+/g, " ");
+      const key = attendanceKey_(display);
+      if (!key || present.has(key)) continue;
+      present.add(key);
+      const player = totals.get(key) || {name:display, count:0};
+      if (normalizePlayerName_(display).replace(/\s/g, "") === key) player.name = display;
+      player.count++;
+      totals.set(key, player);
     }
-    for (const key of present) counts.set(key, (counts.get(key) || 0) + 1);
   }
-  return counts;
+  return totals;
 }
+
 
 function mondayLead_(players, weekKey) {
   const primary = players.find(p => p.key === "maojingong") || players.find(p => p.key === "maojin");
@@ -420,12 +416,12 @@ function mondayLead_(players, weekKey) {
 
   let counts;
   try {
-    counts = pastFridayCounts_(weekKey);
+    counts = fridayAttendance_(getArchiveInfo_(), weekKey);
   } catch (_) {
     // A missing or unreadable Friday archive must not interrupt Monday signup.
     counts = new Map();
   }
-  const appearances = p => counts.get(attendanceKey_(p.key)) || 0;
+  const appearances = p => counts.get(attendanceKey_(p.key))?.count || 0;
   const qualified = players.filter(p => p.level >= 3 && appearances(p) >= 14);
   qualified.sort((a, b) => b.level - a.level || appearances(b) - appearances(a) || a.rowNumber - b.rowNumber);
   if (qualified.length) return qualified[0];
@@ -603,8 +599,10 @@ function changeFriday_(action, data, window){
   const regId = generateRegId_();
   const now = new Date();
   if (!inRegistrationWindow_(window, now)) return {ok:false, error:"Registration is closed."};
-  sh.getRange(rows.length + 2, 1, 1, MAIN_INPUT_COLS).setValues([[
-    now, name.replace(/^=/, "'="), gender, throwing, catchV, fitness, experience, pd, pref, regId, "Active"
+  const row = rows.length + 2;
+  ensureMainSheetSchema_(sh);
+  sh.getRange(row, 1, 1, MAIN_TOTAL_COLS).setValues([[
+    now, name.replace(/^=/, "'="), gender, throwing, catchV, fitness, experience, pd, pref, regId, "Active", fridayScoreFormula_(row)
   ]]);
   const ratingReview = reviewRegistrationRatings_({
     name, gender, throwing, catch:catchV, fitness, experience
@@ -775,18 +773,24 @@ function teamRating_(value, field){
 
 function practiceScore_(value){
   const label = String(value || "").trim().replace(/[–—]/g, "-");
-  const scores = {
-    "< 3 months": 1,
-    "3-12 months": 2,
-    "1-3 years": 3.1,
-    "3-5 years": 4.1,
-    "> 5 years": 4.6,
-    "> 3 years": 4.3
-  };
-  if (!Object.prototype.hasOwnProperty.call(scores, label)) {
+  if (!Object.prototype.hasOwnProperty.call(PRACTICE_SCORES, label)) {
     throw new Error("Invalid practice duration: " + label);
   }
-  return scores[label];
+  return PRACTICE_SCORES[label];
+}
+
+// Team assignment and archives use the latest organizer-edited inputs, never L.
+function fridayRatings_(r){
+  const name = r[COL.name];
+  const throwing = teamRating_(r[COL.throwing], name + " throwing");
+  const catchV = teamRating_(r[COL.catch], name + " catch");
+  const fitness = teamRating_(r[COL.fitness], name + " fitness");
+  const experience = teamRating_(r[COL.experience], name + " experience");
+  const score = Math.round(
+    300 * throwing + 250 * catchV + 200 * fitness +
+    150 * experience + 100 * practiceScore_(r[COL.pd])
+  ) / 1000;
+  return {throwing, catch:catchV, fitness, experience, score};
 }
 
 // ================= TEAM GENERATOR =================
@@ -811,14 +815,7 @@ function generateTeams_(inputRows){
     if (seen.has(uid)) throw new Error("Duplicate player ID: " + uid);
     seen.add(uid);
 
-    const throwing = teamRating_(r[COL.throwing], name + " throwing");
-    const catchV = teamRating_(r[COL.catch], name + " catch");
-    const fitness = teamRating_(r[COL.fitness], name + " fitness");
-    const experience = teamRating_(r[COL.experience], name + " experience");
-    const score = Number((
-      0.30 * throwing + 0.25 * catchV + 0.20 * fitness +
-      0.15 * experience + 0.10 * practiceScore_(r[COL.pd])
-    ).toFixed(3));
+    const {throwing, catch:catchV, fitness, experience, score} = fridayRatings_(r);
 
     return {
       uid, name, gender, preference, throwing, catch:catchV, fitness, experience, score,
@@ -1047,34 +1044,13 @@ function archiveAndResetWeek(force = false){
     }
   }
 
-  let archive = ss.getSheetByName("Archive");
-
-  if (!archive) {
-    archive = ss.insertSheet("Archive");
-    archive.appendRow([
-      "WeekKey",
-      "Timestamp",
-      "Name",
-      "Gender",
-      "Throwing",
-      "Catch",
-      "Fitness",
-      "Experience",
-      "PracticeDuration",
-      "Preference",
-      "RegID",
-      "Status",
-      "Score"
-    ]);
-  }
-
   const lastDataRow = getMainLastDataRow_(main);
   if (lastDataRow < 2) {
     Logger.log("No data in main sheet");
     return;
   }
 
-  const data = main.getRange(2, 1, lastDataRow - 1, MAIN_TOTAL_COLS).getValues();
+  const data = main.getRange(2, 1, lastDataRow - 1, MAIN_INPUT_COLS).getValues();
   // A delayed trigger must never archive or clear a different Friday.
   const selected = data.filter(r => fridayRowForWeek_(r, weekKey));
   const activeOnly = activeRows(selected);
@@ -1084,29 +1060,24 @@ function archiveAndResetWeek(force = false){
     return;
   }
 
-  if (force && archive.getLastRow() > 1) {
-    const archiveLastRow = archive.getLastRow();
-    const archiveData = archive.getRange(2, 1, archiveLastRow - 1, 1).getValues();
+  // Validate every score before replacing a previous archive or clearing input rows.
+  const rowsToWrite = activeOnly.map(r => [weekKey, ...r.map(value =>
+    typeof value === "string" ? value.replace(/^=/, "'=") : value), fridayRatings_(r).score]);
 
-    for (let i = archiveData.length - 1; i >= 0; i--) {
-      if (wkText_(archiveData[i][0]) === weekKey) {
-        archive.deleteRow(i + 2);
-      }
-    }
-
+  let archive = ss.getSheetByName("Archive");
+  if (!archive) {
+    archive = ss.insertSheet("Archive");
+    archive.appendRow(["WeekKey", ...FRIDAY_HEADERS]);
+  }
+  const last = archive.getLastRow();
+  const priorWeeks = force && last > 1 ? archive.getRange(2, 1, last - 1, 1).getValues().map(r => wkText_(r[0])) : [];
+  archive.getRange(last + 1, 1, rowsToWrite.length, MAIN_TOTAL_COLS + 1).setValues(rowsToWrite);
+  SpreadsheetApp.flush();
+  for (let i = priorWeeks.length - 1; i >= 0; i--) {
+    if (priorWeeks[i] === weekKey) archive.deleteRow(i + 2);
   }
 
-  const rowsToWrite = activeOnly.map(r => [weekKey, ...r.map(value =>
-    typeof value === "string" ? value.replace(/^=/, "'=") : value)]);
-
-  archive.getRange(
-    archive.getLastRow() + 1,
-    1,
-    rowsToWrite.length,
-    rowsToWrite[0].length
-  ).setValues(rowsToWrite);
-
-  // Clear only A:K. Keep L2 formula untouched.
+  // Clear only A:K. Each new signup replaces its own L formula.
   if (selected.length === data.length) {
     main.getRange(2, 1, lastDataRow - 1, MAIN_INPUT_COLS).clearContent();
   } else {
@@ -1451,46 +1422,99 @@ function buildGenderChart(){
 }
 
 // ================= ATTENDANCE RANKING =================
-function buildAttendanceRanking(){
-
-  const archiveInfo = getArchiveInfo_();
-  if (!archiveInfo || !archiveInfo.data.length) {
-    Logger.log("No archive data for ranking");
-    return;
-  }
-
-  const { headers, data } = archiveInfo;
-  const idxName = findHeaderIndex_(headers, ["Name"]);
-  if (idxName < 0) {
-    Logger.log("Name header not found");
-    return;
-  }
-
-  const ss = signupSpreadsheet_();
-  let ranking = ss.getSheetByName("Ranking");
-
-  if (!ranking) {
-    ranking = ss.insertSheet("Ranking");
-  }
-
-  ranking.clear();
-  ranking.appendRow(["Name", "Appearances"]);
-
-  const countMap = {};
-
-  data.forEach(r => {
-    const name = String(r[idxName] || "").trim();
-    if (!name) return;
-    countMap[name] = (countMap[name] || 0) + 1;
-  });
-
-  const sorted = Object.entries(countMap).sort((a, b) => b[1] - a[1]);
-  if (sorted.length) {
-    ranking.getRange(2, 1, sorted.length, 2).setValues(sorted);
-  }
-
-  Logger.log("Attendance ranking rebuilt");
+function rankingRows_(archive) {
+  const totals = fridayAttendance_(archive);
+  return [...totals.values()]
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .map(p => [p.name.replace(/^=/, "'="), p.count]);
 }
+
+function writeAttendanceRanking_(ranking, sorted) {
+  const last = ranking.getLastRow();
+  if (!last) ranking.appendRow(["Name", "Appearances"]);
+  if (sorted.length) ranking.getRange(2, 1, sorted.length, 2).setValues(sorted);
+  if (last > sorted.length + 1) {
+    ranking.getRange(sorted.length + 2, 1, last - sorted.length - 1, 2).clearContent();
+  }
+}
+
+function buildAttendanceRanking(){
+  const archive = getArchiveInfo_();
+  if (!archive) return;
+  const sorted = rankingRows_(archive);
+  const ss = signupSpreadsheet_();
+  const ranking = ss.getSheetByName("Ranking") || ss.insertSheet("Ranking");
+  if (ranking.getLastRow() && ranking.getRange(1, 1, 1, 2).getValues()[0].join("|") !== "Name|Appearances") {
+    throw new Error("Unexpected Ranking headers.");
+  }
+  writeAttendanceRanking_(ranking, sorted);
+}
+
+// Editor only. Limit this repair to the reviewed export, including safe retries.
+function repairFridayScoresAndRanking(){
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = signupSpreadsheet_();
+    const main = getMainSheetSafe();
+    const archive = getArchiveInfo_();
+    const ranking = ss.getSheetByName("Ranking");
+    const mainHeader = main.getRange(1, 1, 1, MAIN_TOTAL_COLS).getValues()[0];
+    if (mainHeader[0] !== "Timestamp" || mainHeader[COL.score] !== "Score" || getMainLastDataRow_(main) !== 1) {
+      throw new Error("Expected an empty Friday signup sheet.");
+    }
+    const l2 = main.getRange(2, COL.score + 1);
+    const formula = l2.getFormula().replace(/\s/g, "").toUpperCase();
+    const ready = formula === fridayScoreFormula_(2).replace(/\s/g, "").toUpperCase();
+    if (!ready && !formula.startsWith("=ARRAYFORMULA(")) {
+      throw new Error("Unexpected Friday L2.");
+    }
+    if (!archive || archive.data.length !== 407 || archive.weeks.length !== 30 || archive.idxWeek !== 0 ||
+        archive.headers.slice(1).join("|") !== FRIDAY_HEADERS.join("|")) {
+      throw new Error("Archive layout or row count has changed.");
+    }
+    if (!ranking || ranking.getLastColumn() !== 2 || ranking.getRange(1, 1, 1, 2).getValues()[0].join("|") !== "Name|Appearances") {
+      throw new Error("Unexpected Ranking layout.");
+    }
+    const sorted = rankingRows_(archive);
+    const last = ranking.getLastRow();
+    if ((last !== 116 && last !== sorted.length + 1) ||
+        ranking.getRange(2, 1, last - 1, 2).getFormulas().some(row => row.some(Boolean))) {
+      throw new Error("Unexpected Ranking rows or formulas.");
+    }
+
+    const appearances = sorted.reduce((n, row) => n + row[1], 0);
+    if (sorted.length !== 71 || appearances !== archive.data.length) {
+      throw new Error("Unexpected attendance totals.");
+    }
+    // The reviewed errors were all first signups in the last eight archived weeks.
+    const firstRows = new Set(archive.weeks.slice(-8).map(week => archive.byWeek[week][0]));
+    const repairs = [];
+    archive.data.forEach((row, i) => {
+      const score = row[COL.score + 1];
+      if (score === "#REF!" && firstRows.has(row)) {
+        repairs.push([i + 2, fridayRatings_(row.slice(1)).score]);
+      } else if (!(Number(score) >= 1 && Number(score) <= 5)) {
+        throw new Error("Unexpected Archive score at row " + (i + 2));
+      }
+    });
+    if (repairs.length > 7 || (!ready && repairs.length !== 7)) {
+      throw new Error("Unexpected number of Archive errors.");
+    }
+
+    // All checks precede writes. Leave every other score and formula in place.
+    if (!ready) l2.setFormula(fridayScoreFormula_(2));
+    for (const [row, value] of repairs) archive.archive.getRange(row, COL.score + 2).setValue(value);
+    writeAttendanceRanking_(ranking, sorted);
+    SpreadsheetApp.flush();
+    const result = {repaired:repairs.length, ranked:sorted.length, appearances};
+    Logger.log(JSON.stringify(result));
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 
 // ================= MASTER FUNCTION =================
 function rebuildAllSeasonAnalytics(){

@@ -12,6 +12,7 @@ class Sheet {
   getMaxRows(){return this.rows.length+2;}
   getMaxColumns(){return 30;}
   appendRow(row){this.rows.push(row);}
+  deleteRow(row){this.rows.splice(row-1,1);}
   getRange(r,c,n=1,m=1){
     const cells = (fn) => Array.from({length:n}, (_,i)=>Array.from({length:m}, (_,j)=>fn(i,j)));
     const write = values => cells((i,j)=>{this.rows[r+i-1] ??= [];this.rows[r+i-1][c+j-1]=values[i][j];});
@@ -19,7 +20,9 @@ class Sheet {
       getValues:()=>cells((i,j)=>this.rows[r+i-1]?.[c+j-1] ?? ''),
       getValue:()=>this.rows[r-1]?.[c-1],
       setValue:v=>write([[v]]), setValues:write,
-      getFormula:()=>'', setFormula(){},
+      getFormula:()=>String(this.rows[r-1]?.[c-1] || '').startsWith('=') ? this.rows[r-1][c-1] : '',
+      getFormulas:()=>cells((i,j)=>this.getRange(r+i,c+j).getFormula()),
+      setFormula:v=>write([[v]]),
       clearContent:()=>write(cells(()=>''))
     };
   }

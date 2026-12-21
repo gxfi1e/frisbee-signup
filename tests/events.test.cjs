@@ -352,6 +352,142 @@ test('an older backend never receives the Friday cancel action for Monday',async
   assert.equal(h.calls(),1);
 });
 
+test('Friday uses one formula per signup, leaves it alone on reads, and archives from edited inputs',async()=>{
+  const h=setup('2026-10-14T12:00Z');
+  h.main.getRange(2,12).setFormula('=ARRAYFORMULA(D2:D)');
+  h.main.getRange(3,12).setFormula('=E3');
+  const before=JSON.stringify(h.main.rows);
+  await h.get('friday');
+  await h.get('friday','players');
+  assert.equal(JSON.stringify(h.main.rows),before);
+  for(const row of [2,3]){
+    assert.equal((await h.post({...friday,name:'Player '+row})).ok,true);
+    const formula=h.main.getRange(row,12).getFormula();
+    assert.ok(formula.startsWith('=IF(B'+row+'="","",ROUND('));
+    assert.ok(formula.includes('TRIM(H'+row+')'));
+    assert.doesNotMatch(formula,/ARRAYFORMULA|:/);
+  }
+  h.main.rows[1][3]=4;
+  h.main.rows[1][11]='#REF!';
+  h.main.rows[2][11]=4.99;
+  h.setTime('2026-10-16T12:00Z');
+  h.context.autoArchive();
+  const rows=h.sheets.Archive.rows.slice(1);
+  assert.deepEqual(rows.map(r=>[r[2],r[12]]),[['Player 2',3.1],['Player 3',2.8]]);
+  assert.equal(h.main.rows[1][1],'');
+  assert.equal(h.main.rows[2][11],4.99);
+});
+
+test('A failed manual rearchive leaves both the prior week and the Friday signup data intact',async()=>{
+  const h=setup('2026-10-14T12:00Z');
+  await h.post(friday);
+  await h.post({...friday,name:'Another'});
+  h.setTime('2026-10-16T12:00Z');
+  const archive=h.context.SpreadsheetApp.openById('mock-id').insertSheet('Archive');
+  archive.appendRow(['WeekKey',...h.main.rows[0]]);
+  archive.appendRow(['2026-10-16',...h.main.rows[1].slice(0,11),4.44]);
+  h.main.rows[2][7]='Invalid';
+  const before=JSON.stringify(h.sheets);
+  assert.throws(()=>h.context.manualArchive(),/practice duration/);
+  assert.equal(JSON.stringify(h.sheets),before);
+  h.main.rows[2][7]='1–3 years';
+  const prior=JSON.stringify(h.sheets);
+  const getRange=archive.getRange.bind(archive);
+  archive.getRange=(...args)=>{
+    const range=getRange(...args);
+    range.setValues=()=>{throw new Error('Write failed');};
+    return range;
+  };
+  assert.throws(()=>h.context.manualArchive(),/Write failed/);
+  assert.equal(JSON.stringify(h.sheets),prior);
+  archive.getRange=getRange;
+  h.context.manualArchive();
+  assert.deepEqual(archive.rows.slice(1).map(r=>r[12]),[2.8,3.01]);
+});
+
+test('Attendance ranks distinct active Fridays, folds aliases and leaves unrelated columns intact',()=>{
+  const h=setup();
+  const archive=insertFridays(h,[['Alex Lee',3],[' Alex  Lee ',1],['Da Li',2],['Da',1],['Ben',1]]);
+  archive.appendRow(['2026-10-05','Ben','Active']);
+  archive.appendRow(['2026-10-02','Ben','Cancelled']);
+  const ranking=h.context.SpreadsheetApp.openById('mock-id').insertSheet('Ranking');
+  ranking.appendRow(['Name','Appearances','Note']);
+  for(let i=0;i<5;i++) ranking.appendRow(['Stale',1,'keep']);
+  h.context.buildAttendanceRanking();
+  assert.deepEqual(ranking.rows.slice(1),[
+    ['Alex Lee',3,'keep'],['Da Li',2,'keep'],['Ben',1,'keep'],['','','keep'],['','','keep']
+  ]);
+});
+
+// Synthetic, non-identifying copy of the reviewed sheet dimensions and error pattern.
+function legacyFridaySheets(){
+  const h=setup('2026-12-21T12:00Z');
+  const db=h.context.SpreadsheetApp.openById('mock-id');
+  const archive=db.insertSheet('Archive'), ranking=db.insertSheet('Ranking');
+  const headers=['Timestamp','Name','Gender','Throwing','Catch','Fitness','Experience','PracticeDuration','Preference','RegID','Status','Score'];
+  h.main.rows[0]=headers;
+  h.main.getRange(2,12).setFormula('=ARRAYFORMULA(D2:D)');
+  h.main.getRange(3,12).setFormula('=E3');
+  archive.appendRow(['ArchieveTime',...headers]);
+  for(let i=0;i<407;i++){
+    const week=new Date(Date.UTC(2026,1,13+7*Math.floor(i/14))).toISOString().slice(0,10);
+    const broken=i%14===0 && i>=22*14 && i!==28*14;
+    archive.appendRow([week,week,'Player '+(i%71),'Male',3,3,3,3,'1–3 years','Handler','test'+i,'Active',broken?'#REF!':4.44]);
+  }
+  ranking.appendRow(['Name','Appearances']);
+  for(let i=0;i<115;i++) ranking.appendRow(['Old '+i,1]);
+  return h;
+}
+
+test('Editor-only repair fixes only seven first-row errors, respects overrides, and can safely retry',()=>{
+  const h=legacyFridaySheets();
+  const action='repairFridayScoresAndRanking';
+  const old=JSON.stringify(h.sheets);
+  assert.equal(h.context.doGet({parameter:{action}}).ok,false);
+  assert.equal(h.direct({action}).ok,false);
+  assert.equal(JSON.stringify(h.sheets),old);
+  const expected=JSON.parse(old).Archive.rows;
+  for(const row of expected) if(row[12]==='#REF!') row[12]=3.01;
+  assert.deepEqual({...h.context.repairFridayScoresAndRanking()},{repaired:7,ranked:71,appearances:407});
+  assert.deepEqual(h.sheets.Archive.rows,expected);
+  assert.equal(h.main.rows[1][11],h.context.fridayScoreFormula_(2));
+  assert.equal(h.main.rows[2][11],'=E3');
+  const ranking=h.sheets.Ranking.rows.slice(1).filter(r=>r[0]);
+  assert.equal(ranking.length,71);
+  ranking.forEach(([name,n],i)=>{
+    assert.equal(n,i<52?6:5);
+    assert.equal(n,Number(name.split(' ')[1])<52?6:5);
+  });
+  const after=JSON.stringify(h.sheets);
+  assert.equal(h.context.repairFridayScoresAndRanking().repaired,0);
+  assert.equal(JSON.stringify(h.sheets),after);
+  h.sheets.Archive.rows[407][12]='#REF!';
+  assert.equal(h.context.repairFridayScoresAndRanking().repaired,1);
+  assert.equal(JSON.stringify(h.sheets),after);
+});
+
+test('Repair checks for unexpected changes before writing any score or ranking',()=>{
+  for(const mutate of [
+    s=>s.main.rows[1][1]='New signup',
+    s=>s.main.rows[1][11]=4,
+    s=>s.Archive.rows[0][2]='Wrong header',
+    s=>s.Archive.rows.pop(),
+    s=>s.Archive.rows[407][4]=6,
+    s=>s.Archive.rows[407][0]='2026-01-05',
+    s=>s.Archive.rows[407][12]=3,
+    s=>s.Archive.rows[2][12]='#REF!',
+    s=>s.Ranking.rows[0][0]='Wrong header',
+    s=>s.Ranking.rows[1][1]='=A2',
+    s=>s.Ranking.rows[1][2]='Unrelated'
+  ]){
+    const h=legacyFridaySheets();
+    mutate(h.sheets);
+    const before=JSON.stringify(h.sheets);
+    assert.throws(()=>h.context.repairFridayScoresAndRanking());
+    assert.equal(JSON.stringify(h.sheets),before);
+  }
+});
+
 test("Friday registration still validates all scores and its gender field",async()=>{
   const h=setup("2026-10-14T12:00Z");
   for(const bad of [{gender:"invalid"},{throwing:"0"},{catch:"NaN"},{experience:"6"},{fitness:""}]){
