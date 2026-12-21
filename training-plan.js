@@ -20,7 +20,9 @@
 
   function showNames(groups) {
     const lead=groups && [...groups.A,...groups.B].includes(groups.lead)?groups.lead:'';
-    document.getElementById('trainingLead').textContent=lead||t('To be confirmed','待确认');
+    document.getElementById('trainingLead').textContent=groups
+      ? lead||t('To be confirmed','待确认')
+      : t('Roster unavailable','名单暂时无法加载');
     if(!groups) return;
     for(const list of body.querySelectorAll('[data-group-list]')) {
       for(const name of groups[list.dataset.groupList]) {
@@ -45,7 +47,7 @@
     ${groups && n?`<ul data-group-list="${zone}" aria-label="${t('Group '+zone,zone+' 区队员')}"></ul>`:''}`;
     const row=(range,title,note,button)=>`<div class="zoneDrill"><small>${range}</small><strong>${title}</strong><p>${note}</p>${button}</div>`;
     return `<div class="planCoach">${t('Use one pitch, B on the left and A on the right. Throw across the width within each area.',
-      '同一块场地，左 B 区、右 A 区。沿短边往返传盘，留出中间通道。')} ${shareA?t('Both groups follow the A drills.','两区均练 A 区内容。'):t('The lists show starting groups before the mentor moves.','名单按现场指定带练前的分组显示。')}
+      '同一块场地，左 B 区、右 A 区。沿短边往返传盘，留出中间通道。')} ${shareA?t('Both groups follow the A drills.','两区均练 A 区内容。'):groups?t('The lists show starting groups before the mentor moves.','名单按现场指定带练前的分组显示。'):''}
       ${!groups?t('Group lists are unavailable. Confirm the groups on site.','暂时无法加载分区名单，请现场确认分组。'):''}</div>
       <div id="trainingZones" data-mode="${shareA?'A':aCount!==null && aCount<=1?'B':'both'}" role="group" aria-label="${t('Pitch 4 groups','4 号场分区')}">
         <section>${assignment('B',bCount,shareA?3:1,shareA?5:2)}
@@ -136,7 +138,7 @@
       </div>
       ${!levels || !valid?`<p id="trainingMissing">${t('Some totals are unavailable. Confirm the groups and final drill on site.','部分汇总数据暂缺，分区和最后一项训练请现场确认。')}</p>`:''}
       <div class="planLead">
-        <div><span>${t('Session lead','本周负责人')}</span><strong id="trainingLead"></strong></div>
+        <div><span>${t('Team lead','本周负责人')}</span><strong id="trainingLead"></strong></div>
         <div>
           <p>${t('Book Pitch 4, set up the field for this week’s drills, and run practice and the game.',
             '预订 4 号场，按本周计划布置场地，组织训练和比赛。')}</p>

@@ -1133,6 +1133,8 @@ test('signup works in a real browser without Google login', async t => {
           assert.ok(await plan.isVisible() && await plan.evaluate(el=>el.open));
           if (average===null) {
             assert.ok(await plan.locator('#trainingMissing').isVisible());
+            assert.equal(await plan.locator('#trainingLead').innerText(),'Roster unavailable');
+            assert.equal(await plan.locator('[data-group-list]').count(),0);
           } else {
             assert.ok((await plan.locator('#trainingAverage').innerText()).includes(String(average)));
             assert.ok(await plan.locator('#trainingZones').isVisible());
@@ -1166,6 +1168,7 @@ test('signup works in a real browser without Google login', async t => {
             const names=page.locator('#trainingZones [data-group-list="'+zone+'"] li:visible');
             assert.deepEqual(await names.allTextContents(),trainingGroups[zone]);
           }
+          assert.equal(await page.locator('.planLead span').innerText(),lang==='en'?'Team lead':'本周负责人');
           assert.equal(await page.locator('#trainingLead:visible').innerText(),lead);
           assert.doesNotMatch(await page.locator('.planLead').innerText(),/Archive|14\s*(?:次|Fridays)/i);
         }
